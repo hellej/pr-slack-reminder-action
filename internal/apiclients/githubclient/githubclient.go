@@ -75,11 +75,13 @@ func NewClient(
 	actionsService GithubActionsService,
 	transport graphqlTransport,
 	retryPolicy retry.Policy,
+	isReadingAssignees bool,
 ) Client {
 	return &client{
-		http:           httpClient,
-		actionsService: actionsService,
-		graphql:        graphqlClient{transport: transport, retryPolicy: retryPolicy},
+		http:               httpClient,
+		actionsService:     actionsService,
+		graphql:            graphqlClient{transport: transport, retryPolicy: retryPolicy},
+		isReadingAssignees: isReadingAssignees,
 	}
 }
 
@@ -87,7 +89,7 @@ func NewClient(
 // (the main token may not have "actions: read" permission to the current repository, while that is
 // necessary for the "update" run-mode where the action first needs to fetch the "state" of the previous
 // run)
-func GetAuthenticatedClient(token, tokenForState string) Client {
+func GetAuthenticatedClient(token, tokenForState string, isReadingAssignees bool) Client {
 	ghClient := github.NewClient(nil).WithAuthToken(token)
 
 	ghClientForState := ghClient
@@ -100,6 +102,7 @@ func GetAuthenticatedClient(token, tokenForState string) Client {
 		ghClientForState.Actions,
 		newHTTPGraphQLTransport(token),
 		retry.DefaultPolicy(),
+		isReadingAssignees,
 	)
 }
 
@@ -107,6 +110,8 @@ type client struct {
 	http           HTTPClient
 	actionsService GithubActionsService
 	graphql        graphqlClient
+	// Set by show-assignees-as-authors. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
+	isReadingAssignees bool
 }
 
 // defaultGitHubAPIConcurrencyLimit caps how many PR batches run at a time,

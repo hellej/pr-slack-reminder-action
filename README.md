@@ -176,6 +176,7 @@ jobs:
 | `collapse-prs-from-authors`         | ❌       | GitHub logins whose PRs collapse into one row of linked PR numbers per author, in every section with 2 or more of them (defaults to `dependabot[bot]` and `renovate[bot]`). Set it to `""` to collapse nothing<br>Example:<br>`dependabot[bot]`<br>`renovate[bot]` |
 | `show-merged-prs-in-message`        | ❌       | Show the recently merged PRs section in the message (defaults to `true`). Set it to `false` to hide the merged section. The [PR Tracker Canvas](#pr-tracker-canvas) keeps its merged section either way |
 | `show-merge-stats-in-message`       | ❌       | Post mode only. Unset, posts on a Monday (UTC) carry the merge stats line. `true` puts it on every post, `false` on none. Update runs keep whatever line the post had |
+| `show-assignees-as-authors`         | ❌       | Show a PR's assignees as its authors (defaults to `false`), such as when an automation opens PRs under one account on someone's behalf. An assignee's own approval still counts, as on GitHub |
 | `pr-tracker-canvas-link`            | ❌       | Link to a Slack canvas to keep updated with a live tracker of open, draft and recently merged PRs (see [PR Tracker Canvas](#pr-tracker-canvas)). Leave empty to disable (default).              |
 
 ### Filter Options

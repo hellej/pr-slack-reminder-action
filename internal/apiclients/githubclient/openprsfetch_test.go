@@ -11,6 +11,7 @@ import (
 
 	"github.com/hellej/pr-slack-reminder-action/internal/apiclients/retry"
 	"github.com/hellej/pr-slack-reminder-action/internal/models"
+	"github.com/hellej/pr-slack-reminder-action/testhelpers/loghelpers"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers/retryhelpers"
 )
 
@@ -237,7 +238,7 @@ func TestBuildEnrichPRsQuery(t *testing.T) {
 		{Repository: testRepositories[1], Number: 222},
 	}
 
-	query := buildPullRequestsQuery(references, enrichedPullRequestFragment.selection())
+	query := buildPullRequestsQuery(references, enrichedPullRequestFragment(false).selection())
 
 	requiredFragments := []string{
 		"query($owner0:String!,$name0:String!,$num0:Int!,$owner1:String!,$name1:String!,$num1:Int!)",
@@ -548,7 +549,7 @@ func TestEnrichPRs(t *testing.T) {
 
 func TestEnrichPRsFieldErrorOnCommentsLosesTheSnooze(t *testing.T) {
 	retryPolicy, _ := retryhelpers.SkipAndRecordWaits()
-	logOutput := captureLogOutput(t)
+	logOutput := loghelpers.CaptureLog(t)
 
 	transport := &fakeEnrichTransport{fixtureByNumber: map[int]enrichFixture{
 		1: {
@@ -628,7 +629,7 @@ func TestLogEnrichmentPrintsTheFirstReadyForReviewEventTime(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			logOutput := captureLogOutput(t)
+			logOutput := loghelpers.CaptureLog(t)
 			node := pullRequestNode{
 				ReadyForReviewEvents: connection[readyForReviewEventNode]{Nodes: tt.events},
 			}

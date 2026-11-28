@@ -14,6 +14,7 @@ import (
 	"github.com/hellej/pr-slack-reminder-action/internal/config"
 	"github.com/hellej/pr-slack-reminder-action/internal/models"
 	"github.com/hellej/pr-slack-reminder-action/internal/utilities"
+	"github.com/hellej/pr-slack-reminder-action/testhelpers/loghelpers"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers/retryhelpers"
 )
 
@@ -150,7 +151,7 @@ func TestSearchMergedPRsMapsNodesPerAlias(t *testing.T) {
 }
 
 func TestSearchMergedPRsLogsTruncatedRepository(t *testing.T) {
-	captured := captureLogOutput(t)
+	captured := loghelpers.CaptureLog(t)
 	transport := &recordingTransport{
 		status: 200,
 		responseBody: searchResponseJSON(
@@ -438,7 +439,7 @@ func TestFindRecentlyMergedPRsCarriesReviewersAndKeepsASnoozedPR(t *testing.T) {
 // A reviewer query must not take down a canvas-enabled run.
 func TestFindRecentlyMergedPRsDegradesWhenEnrichmentFails(t *testing.T) {
 	retryPolicy, _ := retryhelpers.SkipAndRecordWaits()
-	logOutput := captureLogOutput(t)
+	logOutput := loghelpers.CaptureLog(t)
 
 	testClient, _ := mergedFetchClient(
 		searchResponseJSON(
@@ -482,7 +483,7 @@ func cachedMergedPR(number int, title string) PR {
 
 // The live check reads the log for an enrichment, so not even its log line may appear.
 func TestFindRecentlyMergedPRsSendsNoEnrichmentWhenEveryResultIsCached(t *testing.T) {
-	logOutput := captureLogOutput(t)
+	logOutput := loghelpers.CaptureLog(t)
 	testClient, enrich := mergedFetchClient(
 		searchResponseJSON(
 			map[string]int{"s0": 2},

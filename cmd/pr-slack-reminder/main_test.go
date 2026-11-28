@@ -30,6 +30,7 @@ import (
 	"github.com/hellej/pr-slack-reminder-action/internal/state"
 	"github.com/hellej/pr-slack-reminder-action/internal/utilities"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers"
+	"github.com/hellej/pr-slack-reminder-action/testhelpers/loghelpers"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers/mockgithubclient"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers/mockslackclient"
 )
@@ -1069,7 +1070,7 @@ type postOverPreviousStateResult struct {
 
 func runPostModeOverPreviousState(t *testing.T, options postOverPreviousStateOptions) postOverPreviousStateResult {
 	t.Helper()
-	logOutput := testhelpers.CaptureLog(t)
+	logOutput := loghelpers.CaptureLog(t)
 	overrides, sentSlackBlocksFilePath := getFilePathOverrides(t)
 	testhelpers.SetTestEnvironment(t, testhelpers.GetDefaultConfigMinimal(), &overrides)
 	mockSlackAPI := mockslackclient.GetMockSlackAPI(mockslackclient.MockSlackClientOptions{
@@ -1860,7 +1861,7 @@ func TestScenariosUpdateMode(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			logOutput := testhelpers.CaptureLog(t)
+			logOutput := loghelpers.CaptureLog(t)
 			testhelpers.SetTestEnvironment(t, tc.config, tc.configOverrides)
 
 			getGitHubClient := mockgithubclient.MakeMockGitHubClientGetter(mockgithubclient.MockGitHubClientOptions{
@@ -2206,7 +2207,7 @@ const trackedPRFetchFailedWarningLine = warningAnnotationPrefix +
 	"Failed to fetch the tracked PRs the run's own fetches left unresolved: error fetching pull request test-org/test-repo/2: pull request error on alias p0: tracked PR fetch failed"
 
 func TestUpdateModeEditsTheMessageWhenTheTrackedPRFetchFails(t *testing.T) {
-	logOutput := testhelpers.CaptureLog(t)
+	logOutput := loghelpers.CaptureLog(t)
 	setUpdateModeEnvironment(t)
 	loadedState := getTestState(GetTestStateOptions{PRNumbers: []int{2}})
 
@@ -2237,7 +2238,7 @@ func TestUpdateModeEditsTheMessageWhenTheTrackedPRFetchFails(t *testing.T) {
 
 // Without the residue, an empty message is a fetch outage as much as an empty day.
 func TestUpdateModeKeepsTheMessageWhenTheTrackedPRFetchFailsAndNothingElseIsLeft(t *testing.T) {
-	logOutput := testhelpers.CaptureLog(t)
+	logOutput := loghelpers.CaptureLog(t)
 	setUpdateModeEnvironment(t)
 	loadedState := getTestState(GetTestStateOptions{PRNumbers: []int{2}})
 
@@ -2276,7 +2277,7 @@ func TestPostModeWarnsWhenTheRecentlyMergedPRFetchFails(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			logOutput := testhelpers.CaptureLog(t)
+			logOutput := loghelpers.CaptureLog(t)
 			testhelpers.SetTestEnvironment(t, testhelpers.GetDefaultConfigMinimal(), &map[string]any{
 				config.InputPRTrackerCanvasLink: tc.canvasLink,
 			})
@@ -2563,6 +2564,56 @@ func TestUpdateModeKeepsTheCachedTrackedPRsWhenTheTrackedPRFetchFails(t *testing
 	}
 	if !mockSlackAPI.UpdatedMessage.Blocks.SomePRItemContainsText("Cached PR 1, merged nine days ago") {
 		t.Errorf("Expected the cached PR in the message, got items %v", mockSlackAPI.UpdatedMessage.Blocks.GetAllPRItemTexts())
+	}
+}
+
+func TestPostModeCachesTheMergedPRsAssigneesOnlyWithTheInputOn(t *testing.T) {
+	tests := []struct {
+		name              string
+		input             *string
+		expectedAssignees []githubclient.Collaborator
+	}{
+		{name: "unset input", input: nil, expectedAssignees: nil},
+		{
+			name:              "input on",
+			input:             new("true"),
+			expectedAssignees: []githubclient.Collaborator{{Login: "alice", Name: "Alice Adams"}},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			overrides, _ := getFilePathOverrides(t)
+			if tt.input != nil {
+				overrides[config.InputShowAssigneesAsAuthors] = *tt.input
+			}
+			testhelpers.SetTestEnvironment(t, testhelpers.GetDefaultConfigMinimal(), &overrides)
+			mergedPR := getTestPR(GetTestPROptions{
+				Number: 3, State: "closed", Merged: true, MergedHoursAgo: 2,
+			})
+			mergedPR.Assignees = []*github.User{{Login: github.Ptr("alice"), Name: github.Ptr("Alice Adams")}}
+
+			err := main.Run(
+				mockgithubclient.MakeMockGitHubClientGetter(mockgithubclient.MockGitHubClientOptions{
+					MergedPRs: []*github.PullRequest{mergedPR},
+				}),
+				mockslackclient.MakeSlackClientGetter(
+					mockslackclient.GetMockSlackAPI(mockslackclient.MockSlackClientOptions{}),
+				),
+				false,
+			)
+
+			if err != nil {
+				t.Fatalf("Expected Run to succeed, got error: %v", err)
+			}
+			savedState := loadSavedState(t, overrides[config.EnvStateFilePath].(string))
+			if len(savedState.MergedPRCache) != 1 {
+				t.Fatalf("Expected one cached merged PR, got %+v", savedState.MergedPRCache)
+			}
+			if !slices.Equal(savedState.MergedPRCache[0].Assignees, tt.expectedAssignees) {
+				t.Errorf("Expected cached assignees %+v, got %+v", tt.expectedAssignees, savedState.MergedPRCache[0].Assignees)
+			}
+		})
 	}
 }
 
@@ -3037,7 +3088,7 @@ func runMergeStatsPostWithMergedSectionHidden(
 	t *testing.T, options mockgithubclient.MockGitHubClientOptions,
 ) (*bytes.Buffer, *mockslackclient.MockSlackAPI, state.State) {
 	t.Helper()
-	logOutput := testhelpers.CaptureLog(t)
+	logOutput := loghelpers.CaptureLog(t)
 	overrides, _ := getFilePathOverrides(t)
 	overrides[config.InputShowMergedPRsInMessage] = false
 	testhelpers.SetTestEnvironment(t, testhelpers.GetDefaultConfigMinimal(), &overrides)

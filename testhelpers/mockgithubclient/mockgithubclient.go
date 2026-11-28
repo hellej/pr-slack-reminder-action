@@ -114,8 +114,10 @@ func (r *FetchRecording) recordStateArtifactDownload() {
 	r.StateArtifactDownloads++
 }
 
-func MakeMockGitHubClientGetter(opts MockGitHubClientOptions) func(token, tokenForState string) githubclient.Client {
-	return func(token, tokenForState string) githubclient.Client {
+func MakeMockGitHubClientGetter(
+	opts MockGitHubClientOptions,
+) func(token, tokenForState string, isReadingAssignees bool) githubclient.Client {
+	return func(token, tokenForState string, isReadingAssignees bool) githubclient.Client {
 		mockHTTPClient := &mockHTTPClient{
 			response: &http.Response{
 				StatusCode: 200,
@@ -138,6 +140,7 @@ func MakeMockGitHubClientGetter(opts MockGitHubClientOptions) func(token, tokenF
 			mockActionsService,
 			NewGraphQLTransport(opts),
 			retry.DefaultPolicy(),
+			isReadingAssignees,
 		)
 	}
 }
@@ -458,6 +461,9 @@ func (t GraphQLTransport) enrichedPullRequestNodeJSON(
 			latestOpinionatedReviews(t.opts.ReviewsByPRNumber[number]), latestOpinionatedReviewNodeJSON,
 		))
 	}
+	if selected.assignedActors {
+		node["assignedActors"] = connectionJSON(utilities.Map(pr.Assignees, assignedActorNodeJSON))
+	}
 	return node
 }
 
@@ -617,6 +623,19 @@ func authorNodeJSON(user *github.User) map[string]any {
 	}
 }
 
+// A nil assignee renders a null node. A user type other than "User" renders as GitHub answers
+// `... on User { login name }` for it: the type alone.
+func assignedActorNodeJSON(user *github.User) map[string]any {
+	if user == nil {
+		return nil
+	}
+	typename := cmp.Or(user.GetType(), "User")
+	if typename != "User" {
+		return map[string]any{"__typename": typename}
+	}
+	return map[string]any{"__typename": typename, "login": user.GetLogin(), "name": user.GetName()}
+}
+
 func connectionJSON[T any](nodes []T) map[string]any {
 	return map[string]any{"nodes": nodes}
 }
@@ -646,18 +665,23 @@ type pullRequestRef struct {
 	number    int
 }
 
-// Unlike the other fields, isInMergeQueue and latestOpinionatedReviews are answered only when the
-// query selects them. A query that forgets isInMergeQueue reads false. One that forgets
-// latestOpinionatedReviews or its writersOnly argument reads no approvals.
+// Unlike the other fields, isInMergeQueue, latestOpinionatedReviews and assignedActors are
+// answered only when the query selects them. A query that forgets isInMergeQueue reads false. One
+// that forgets latestOpinionatedReviews or its writersOnly argument reads no approvals. One that
+// forgets assignedActors, or any part of its selection, reads no assignees.
 type optionalFields struct {
 	isInMergeQueue           bool
 	latestOpinionatedReviews bool
+	assignedActors           bool
 }
 
 func optionalFieldsSelectedBy(query string) optionalFields {
 	return optionalFields{
 		isInMergeQueue:           strings.Contains(query, "isInMergeQueue"),
 		latestOpinionatedReviews: strings.Contains(query, "latestOpinionatedReviews(last: 100, writersOnly: true)"),
+		assignedActors: strings.Contains(
+			query, "assignedActors(first: 10) { nodes { __typename ... on User { login name } } }",
+		),
 	}
 }
 

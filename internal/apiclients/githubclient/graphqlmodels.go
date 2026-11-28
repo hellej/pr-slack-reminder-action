@@ -124,6 +124,9 @@ type pullRequestNode struct {
 	// See [third-party-facts.md § `timelineItems` filters `itemTypes` before paging and returns events oldest first, measured only](../../../docs/third-party-facts.md#timelineitems-filters-itemtypes-before-paging-and-returns-events-oldest-first-measured-only-2026-10-03)
 	ReadyForReviewEvents connection[readyForReviewEventNode]  `json:"timelineItems"`
 	ReviewDismissals     connection[reviewDismissedEventNode] `json:"reviewDismissals"`
+
+	// A node is null, or one of the Assignee union's types. See [third-party-facts.md § `PullRequest.assignedActors` is a non-null `AssigneeConnection!` over `union Assignee = Bot | Mannequin | Organization | User`](../../../docs/third-party-facts.md#pullrequestassignedactors-is-a-non-null-assigneeconnection-over-union-assignee--bot--mannequin--organization--user-2026-11-28)
+	AssignedActors connection[*authorNode] `json:"assignedActors"`
 }
 
 func collaboratorFromAuthorNode(author *authorNode) Collaborator {
@@ -227,7 +230,14 @@ func prWithReviewers(
 		),
 		FirstReadyForReviewEventAt: firstReadyForReviewEventAt(node),
 		FirstReviewAt:              firstReviewAt(submittedReviews, pullRequest.Author),
+		Assignees:                  utilities.Map(assignedUsers(node), collaboratorFromAuthorNode),
 	}
+}
+
+func assignedUsers(node pullRequestNode) []*authorNode {
+	return utilities.Filter(node.AssignedActors.Nodes, func(actor *authorNode) bool {
+		return actor != nil && actor.Typename == userTypename
+	})
 }
 
 // The minimum, never the first node: reviews(last: 100) comes in an order GitHub doesn't document.

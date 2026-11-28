@@ -82,9 +82,9 @@ PR #12 is opened by `acme-ai` and assigned to `alice` (mapped to a Slack user, n
 ### 1. Read assignees behind the input (checkpoint)
 
 - `internal/config`: parse `show-assignees-as-authors` into the config. `action.yml` gains the input, and the README inputs table gains a row. The row says what it does and that an assignee's own approval still counts. ~1 const, 1 field. `config.spec.md` names the input and its default
-- `internal/apiclients/githubclient`: with the input on, the enrichment query and `GetPRs`' query select `assignedActors` as in [§ GitHub API](#github-api), and `PR.Assignees` gets the `User` nodes. `FindOpenPRs`, `FindRecentlyMergedPRs` and `FindPRsMergedSince` fill it through their enrichment, `GetPRs` through its own query. How the input reaches the client is the implementer's call
+- `internal/apiclients/githubclient`: with the input on, the enrichment query and `GetPRs`' query select `assignedActors` as in [§ GitHub API](#github-api), and `PR.Assignees` gets the `User` nodes. `FindOpenPRs`, `FindRecentlyMergedPRs` and `FindPRsMergedSince` fill it through their enrichment, `GetPRs` through its own query. The input reaches the client as an `isReadingAssignees` argument of `GetAuthenticatedClient` and `NewClient`
   - A null node is skipped
-  - With the input on, the enrichment logs one line per PR with its assignees
+  - With the input on, the enrichment and `GetPRs` log one line per PR with its assignees' logins
 - `.github/actions/e2e-tests/`: set `show-assignees-as-authors: true` on "Multi-repository run with merge stats", which lists the private test repositories and has the Slack mapping
 - Risk: the field errors per [§ GitHub API](#github-api). Tests pin that neither query selects `assignedActors` with the input off
 - Done when:

@@ -16,6 +16,7 @@ Parses and validates GitHub Action inputs into a `Config`. See [AGENTS.md](../..
 - `ContentInputs.CollapsePRsFromAuthors` lists the GitHub logins from `collapse-prs-from-authors`, empty items dropped (e.g. the one in `a;;b`). Go applies no default: `action.yml` carries it, so an unset input and an explicit `""` both mean nothing collapses
 - `ContentInputs.ShowMergedPRsInMessage` comes from `show-merged-prs-in-message`. Unset or empty means `true`, so Go applies the same default as `action.yml`
 - `ContentInputs.ShowMergeStatsInMessage` comes from `show-merge-stats-in-message`: nil when unset or empty, leaving the choice to the run ([run.spec.md](../../cmd/pr-slack-reminder/run.spec.md)), else the parsed bool. `action.yml` has no default for it
+- `ContentInputs.ShowAssigneesAsAuthors` comes from `show-assignees-as-authors`, default `false`: unset and empty both mean off
 - `Config.Print()` logs the config as JSON with all tokens redacted
 - Input getters (string/int/bool/list/mapping) treat an input as required or optional depending on which getter is called
 

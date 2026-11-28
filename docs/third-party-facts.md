@@ -1298,3 +1298,10 @@ complement of 1005, while `-Fix in:title` matched 1005, the same as no negation 
 - Scorecard never queries GitHub's artifact attestations API, so `actions/attest-build-provenance` alone scores nothing
   - Its bundle uploaded as a `.sigstore.json` asset scores 8, not 10
 - Unchecked: whether an immutable release without assets is scored
+
+## `PullRequest.assignedActors` is a non-null `AssigneeConnection!` over `union Assignee = Bot | Mannequin | Organization | User` [2026-11-28]
+
+- Source: [GitHub's public GraphQL schema](https://docs.github.com/public/fpt/schema.docs.graphql), read for [plan 023](plans/023_show-assignees-as-authors.md), 2026-11-28. No preview or deprecation directive on the field
+- Each node is typed, so `__typename` tells a `User` from the union's other members
+- Non-null, so by GraphQL's null propagation an error on the field nulls the whole `pullRequest` node
+- Unverified: the token permission it needs. See [§ No GitHub page documents the token permission for any GraphQL field](#no-github-page-documents-the-token-permission-for-any-graphql-field-2026-09-12)

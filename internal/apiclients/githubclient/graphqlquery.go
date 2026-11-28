@@ -1,6 +1,7 @@
 package githubclient
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hellej/pr-slack-reminder-action/internal/models"
+	"github.com/hellej/pr-slack-reminder-action/internal/utilities"
 )
 
 const rateLimitField = "rateLimit"
@@ -95,6 +97,18 @@ func (f pullRequestFragment) selection() pullRequestSelection {
 	}
 }
 
+// Selected only when the client reads assignees, by the enrichment and GetPRs queries alone. See
+// [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
+const assignedActorsSelection = `
+  assignedActors(first: 10) { nodes { __typename ... on User { login name } } }`
+
+func withAssignedActorsIf(isReadingAssignees bool, selection string) string {
+	if !isReadingAssignees {
+		return selection
+	}
+	return selection + assignedActorsSelection
+}
+
 // What each aliased pullRequest selects. The body gets the alias's own number variable, such as
 // "$num0", for a field taking the PR number as an argument. A fragment cannot carry it.
 type pullRequestSelection struct {
@@ -171,6 +185,18 @@ func logEnrichment(repository models.Repository, number int, node pullRequestNod
 			"first ready for review: %s",
 		len(node.Reviews.Nodes), len(node.Comments.Nodes), len(node.ReviewThreads.Nodes),
 		repository, number, node.Mergeable, firstReadyForReviewLogText(node),
+	)
+}
+
+// A PR with a fetch error has its own error line, and its assignees may be unread.
+func (c *client) logAssignees(pr PR) {
+	if !c.isReadingAssignees || !pr.HasCompleteReviewerInfo {
+		return
+	}
+	assigneeLogins := utilities.Map(pr.Assignees, func(assignee Collaborator) string { return assignee.Login })
+	log.Printf(
+		"Assignees of PR %v/%d: %s",
+		pr.Repository, pr.GetNumber(), cmp.Or(strings.Join(assigneeLogins, ", "), "none"),
 	)
 }
 

@@ -32,7 +32,7 @@ func isMondayInUTC(runStart time.Time) bool {
 
 // See run.spec.md for this function's full behaviour.
 func Run(
-	getGitHubClient func(token, tokenForState string) githubclient.Client,
+	getGitHubClient func(token, tokenForState string, isReadingAssignees bool) githubclient.Client,
 	getSlackClient func(token string) slackclient.Client,
 	isMergeStatsDay bool,
 ) error {
@@ -41,7 +41,9 @@ func Run(
 		return fmt.Errorf("configuration error: %w", err)
 	}
 	cfg.Print()
-	githubClient := getGitHubClient(cfg.GithubToken, cfg.GithubTokenForState)
+	githubClient := getGitHubClient(
+		cfg.GithubToken, cfg.GithubTokenForState, cfg.ContentInputs.ShowAssigneesAsAuthors,
+	)
 	slackClient := getSlackClient(cfg.SlackBotToken)
 
 	if cfg.SlackChannelID == "" {

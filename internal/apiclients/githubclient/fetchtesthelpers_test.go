@@ -1,13 +1,10 @@
 package githubclient
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"sync"
-	"testing"
 
 	"github.com/hellej/pr-slack-reminder-action/internal/models"
 )
@@ -117,19 +114,6 @@ func postedPRNumbers(variables map[string]any) []int {
 		}
 		numbers = append(numbers, int(value.(float64)))
 	}
-}
-
-func captureLogOutput(t *testing.T) *bytes.Buffer {
-	t.Helper()
-	var captured bytes.Buffer
-	originalWriter, originalFlags := log.Writer(), log.Flags()
-	log.SetOutput(&captured)
-	log.SetFlags(0)
-	t.Cleanup(func() {
-		log.SetOutput(originalWriter)
-		log.SetFlags(originalFlags)
-	})
-	return &captured
 }
 
 func errorText(err error) string {

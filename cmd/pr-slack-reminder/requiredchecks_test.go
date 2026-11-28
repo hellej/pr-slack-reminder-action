@@ -16,6 +16,7 @@ import (
 	"github.com/hellej/pr-slack-reminder-action/internal/state"
 	"github.com/hellej/pr-slack-reminder-action/internal/utilities"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers"
+	"github.com/hellej/pr-slack-reminder-action/testhelpers/loghelpers"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers/mockgithubclient"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers/mockslackclient"
 )
@@ -75,7 +76,7 @@ func runWithRequiredChecks(t *testing.T, options requiredChecksRunOptions) requi
 	}
 	maps.Copy(overrides, options.configOverrides)
 	testhelpers.SetTestEnvironment(t, testhelpers.GetDefaultConfigMinimal(), &overrides)
-	logOutput := testhelpers.CaptureLog(t)
+	logOutput := loghelpers.CaptureLog(t)
 
 	prs := options.prs
 	reviewsByPRNumber := options.reviewsByPRNumber

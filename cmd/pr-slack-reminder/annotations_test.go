@@ -9,6 +9,7 @@ import (
 
 	"github.com/hellej/pr-slack-reminder-action/internal/config"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers"
+	"github.com/hellej/pr-slack-reminder-action/testhelpers/loghelpers"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers/mockgithubclient"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers/mockslackclient"
 )
@@ -43,7 +44,7 @@ func TestLogWarningWritesOneWarningAnnotation(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			logOutput := testhelpers.CaptureLog(t)
+			logOutput := loghelpers.CaptureLog(t)
 
 			logWarning(tc.message)
 
@@ -110,7 +111,7 @@ func TestLogErrorWritesOneErrorAnnotationPerJoinedPart(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			logOutput := testhelpers.CaptureLog(t)
+			logOutput := loghelpers.CaptureLog(t)
 
 			logError(tc.err)
 
@@ -157,7 +158,7 @@ func TestLogErrorWritesOneErrorAnnotationPerFailedCanvasPart(t *testing.T) {
 				})),
 				false,
 			)
-			logOutput := testhelpers.CaptureLog(t)
+			logOutput := loghelpers.CaptureLog(t)
 
 			logError(runErr)
 

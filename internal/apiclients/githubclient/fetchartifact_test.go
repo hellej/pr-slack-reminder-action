@@ -18,6 +18,7 @@ import (
 
 	"github.com/google/go-github/v78/github"
 	"github.com/hellej/pr-slack-reminder-action/internal/apiclients/retry"
+	"github.com/hellej/pr-slack-reminder-action/testhelpers/loghelpers"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers/retryhelpers"
 )
 
@@ -382,7 +383,7 @@ func TestFetchLatestArtifactByName(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			retryPolicy, recorder := retryhelpers.SkipAndRecordWaits()
-			logOutput := captureLogOutput(t)
+			logOutput := loghelpers.CaptureLog(t)
 			artifacts := tt.artifacts
 			if artifacts == nil {
 				artifacts = []*github.Artifact{testArtifact(123, time.Hour)}
@@ -399,7 +400,7 @@ func TestFetchLatestArtifactByName(t *testing.T) {
 			zipClient := &scriptedZipClient{t: t, results: tt.zipResults, zipData: zipData}
 
 			var loaded testState
-			err := NewClient(zipClient, actions, nil, retryPolicy).FetchLatestArtifactByName(
+			err := NewClient(zipClient, actions, nil, retryPolicy, false).FetchLatestArtifactByName(
 				context.Background(), "test-owner", "test-repo", "test-artifact",
 				cmp.Or(tt.jsonFilePath, "state.json"), &loaded,
 			)
@@ -445,7 +446,7 @@ func TestFetchLatestArtifactByNameGivesEachCallA15sAttemptDeadline(t *testing.T)
 
 	started := time.Now()
 	var loaded testState
-	err := NewClient(zipClient, actions, nil, retry.DefaultPolicy()).FetchLatestArtifactByName(
+	err := NewClient(zipClient, actions, nil, retry.DefaultPolicy(), false).FetchLatestArtifactByName(
 		context.Background(), "test-owner", "test-repo", "test-artifact", "state.json", &loaded,
 	)
 	finished := time.Now()
@@ -485,7 +486,7 @@ func TestFetchLatestArtifactByNameRetriesAZipDownloadCutOffByItsDeadline(t *test
 			}
 
 			var loaded testState
-			err := NewClient(zipClient, actions, nil, retryPolicy).FetchLatestArtifactByName(
+			err := NewClient(zipClient, actions, nil, retryPolicy, false).FetchLatestArtifactByName(
 				context.Background(), "test-owner", "test-repo", "test-artifact", "state.json", &loaded,
 			)
 

@@ -94,7 +94,9 @@ type PR struct {
 	CommentedByUsers []Collaborator // reviewers who commented the PR, neither approving it nor a stale approver
 	// Users whose approval was dismissed. See [githubclient.spec.md § Oddities](githubclient.spec.md#oddities)
 	StaleApprovedByUsers []Collaborator `json:",omitempty"`
-	SnoozedUntil         *time.Time
+	// Empty unless the client reads assignees. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
+	Assignees    []Collaborator `json:",omitempty"`
+	SnoozedUntil *time.Time
 	// An unresolved review thread whose last comment is neither the author's nor a bot's. A
 	// thread with no comments, or one whose last commenter GitHub no longer reports, counts too.
 	HasThreadWaitingForAuthor    bool

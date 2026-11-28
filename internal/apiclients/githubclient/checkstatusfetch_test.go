@@ -14,6 +14,7 @@ import (
 
 	"github.com/hellej/pr-slack-reminder-action/internal/models"
 	"github.com/hellej/pr-slack-reminder-action/internal/utilities"
+	"github.com/hellej/pr-slack-reminder-action/testhelpers/loghelpers"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers/retryhelpers"
 )
 
@@ -455,7 +456,7 @@ func TestFetchRequiredCheckStatusFailedBatchLeavesEveryPRUnknown(t *testing.T) {
 }
 
 func TestFetchRequiredCheckStatusLogs(t *testing.T) {
-	logOutput := captureLogOutput(t)
+	logOutput := loghelpers.CaptureLog(t)
 	truncatedRollup := rollupJSON(checkRunJSON("COMPLETED", "SUCCESS"))
 	truncatedRollup["contexts"].(map[string]any)["pageInfo"] = map[string]any{"hasNextPage": true}
 	transport := &fakeCheckStatusTransport{fixtureByNumber: map[int]checkStatusFixture{

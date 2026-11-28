@@ -1240,6 +1240,49 @@ func TestGetConfig_ShowMergedPRsInMessage_Invalid(t *testing.T) {
 	}
 }
 
+func TestGetConfig_ShowAssigneesAsAuthors(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    *string
+		expected bool
+	}{
+		{name: "unset input is off", input: nil, expected: false},
+		{name: "explicitly empty input is off", input: new(""), expected: false},
+		{name: "true", input: new("true"), expected: true},
+		{name: "false", input: new("false"), expected: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newConfigTestHelpers(t)
+			h.setupMinimalValidConfig()
+			if tt.input != nil {
+				h.setInput(config.InputShowAssigneesAsAuthors, *tt.input)
+			}
+
+			cfg, err := config.GetConfig()
+			if err != nil {
+				t.Fatalf("Expected no error, got: %v", err)
+			}
+			if cfg.ContentInputs.ShowAssigneesAsAuthors != tt.expected {
+				t.Errorf("Expected ShowAssigneesAsAuthors %v, got %v", tt.expected, cfg.ContentInputs.ShowAssigneesAsAuthors)
+			}
+		})
+	}
+}
+
+func TestGetConfig_ShowAssigneesAsAuthors_Invalid(t *testing.T) {
+	h := newConfigTestHelpers(t)
+	h.setupMinimalValidConfig()
+	h.setInput(config.InputShowAssigneesAsAuthors, "sometimes")
+
+	_, err := config.GetConfig()
+
+	if !errors.Is(err, strconv.ErrSyntax) {
+		t.Errorf("Expected an error wrapping strconv.ErrSyntax, got %v", err)
+	}
+}
+
 func TestGetConfig_ShowMergeStatsInMessage(t *testing.T) {
 	tests := []struct {
 		name     string

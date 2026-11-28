@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/hellej/pr-slack-reminder-action/internal/apiclients/retry"
-	"github.com/hellej/pr-slack-reminder-action/testhelpers"
+	"github.com/hellej/pr-slack-reminder-action/testhelpers/loghelpers"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers/retryhelpers"
 )
 
@@ -80,7 +80,7 @@ func TestTransientFailures(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			retryPolicy, recorder := retryhelpers.SkipAndRecordWaits()
-			logOutput := testhelpers.CaptureLog(t)
+			logOutput := loghelpers.CaptureLog(t)
 			attempts := &scriptedAttempts{results: tt.results}
 
 			value, err := retry.TransientFailures(context.Background(), retryPolicy, "artifact list", attempts.run)
@@ -122,7 +122,7 @@ func TestTransientFailuresStopsWhenTheCallerIsDone(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			logOutput := testhelpers.CaptureLog(t)
+			logOutput := loghelpers.CaptureLog(t)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 

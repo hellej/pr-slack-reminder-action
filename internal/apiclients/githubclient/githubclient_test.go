@@ -51,6 +51,7 @@ func newTestClient(opts mockgithubclient.MockGitHubClientOptions) githubclient.C
 		&mockActionsService{},
 		mockgithubclient.NewGraphQLTransport(opts),
 		retry.DefaultPolicy(),
+		false,
 	)
 }
 
@@ -59,7 +60,7 @@ func noFilters(models.Repository) config.Filters {
 }
 
 func TestGetAuthenticatedClient(t *testing.T) {
-	client := githubclient.GetAuthenticatedClient("test-token", "another-token")
+	client := githubclient.GetAuthenticatedClient("test-token", "another-token", false)
 	if client == nil {
 		t.Fatal("Expected non-nil client, got nil")
 	}
