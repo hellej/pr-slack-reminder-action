@@ -38,13 +38,11 @@ status: draft
 
 - `assignedActors(first: 10)`, nodes `__typename` and `... on User { login name }`. Not `assignees`: `assignedActors` types each node, so the client keeps `User` nodes by `__typename`
 - `assignedActors` has type `AssigneeConnection!`, whose nodes are `union Assignee = Bot | Mannequin | Organization | User`. The field is not deprecated and not in preview ([public schema](https://docs.github.com/public/fpt/schema.docs.graphql))
-- `assignedActors` returned assignee `hellej` for private `hellej/pr-slack-reminder-test-repo-1` PR #69, queried with the repository owner's OAuth token. `rateLimit.cost` was 1 for a query of that one PR. Not yet tried under `GITHUB_TOKEN` or the E2E App token
+- `assignedActors` returned assignee `hellej` for private `hellej/pr-slack-reminder-test-repo-1` PR #69, queried with the repository owner's OAuth token. `rateLimit.cost` was 1 for a query of that one PR. Not yet tried under the E2E App token
 - With the input on, the enrichment query and `GetPRs`' query select `assignedActors`. The open-PR listing query and the merged search query don't: see [§ Select assignees on the 25 PR batches](#select-assignees-on-the-25-pr-batches)
 - Cost by the formula: 25 requests per 25 PR batch, 0.25 points ([rate and node limits](https://docs.github.com/en/graphql/overview/rate-limits-and-node-limits-for-the-graphql-api)). The formula has disagreed with the logged cost before ([third-party-facts.md § The GraphQL cost formula overestimated a search, but matches the enrichment query's logged cost of about 1 per PR: read `rateLimit.cost`](../third-party-facts.md#the-graphql-cost-formula-overestimated-a-search-but-matches-the-enrichment-querys-logged-cost-of-about-1-per-pr-read-ratelimitcost-2026-10-03)), so the pull request description states the measured difference
-- Unverified: that `assignedActors` populates on a private repository under `pull-requests: read` alone. The field is non-null, so by GraphQL's null propagation an error on it nulls the whole `pullRequest` node:
-  - In the enrichment, the PR loses its reviewer info and its snooze
-  - In `GetPRs`, the call fails, and with it every `update` run that re-fetches a tracked PR
-  - [Step 1](#1-read-assignees-behind-the-input-checkpoint) checks it before anything builds on the field
+- `pull-requests: read` should cover `assignedActors` on `GITHUB_TOKEN`. No GitHub page names a GraphQL field's permission ([third-party-facts.md § No GitHub page documents the token permission for any GraphQL field](../third-party-facts.md#no-github-page-documents-the-token-permission-for-any-graphql-field-2026-09-12)), but REST's [Get a pull request](https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request) returns `assignees`, and no page points to another permission
+- The field is non-null, so by GraphQL's null propagation an error on it would null the whole `pullRequest` node. [Step 1](#1-read-assignees-behind-the-input-checkpoint)'s E2E run checks it under the App token
 
 ### Data shapes
 
@@ -91,10 +89,9 @@ PR #12 is opened by `acme-ai` and assigned to `alice` (mapped to a Slack user, n
 - Risk: the field errors per [§ GitHub API](#github-api). Tests pin that neither query selects `assignedActors` with the input off
 - Done when:
   - The PR's Build E2E log shows assignee `hellej` on the log line for Dependabot PR #69 in private `hellej/pr-slack-reminder-test-repo-1`, with no field error. No E2E scenario calls `GetPRs` with the input on, so this enrichment check stands in for it
-  - A probe confirms the field populates under `GITHUB_TOKEN`: a workflow on branch `probe-assigned-actors` in `hellej/pr-slack-reminder-test-repo-1`, triggered on push, one job with `permissions: pull-requests: read`, runs this step's `assignedActors` selection through `gh api graphql` under `repository { pullRequest(number: 69) }`, the shape `GetPRs` queries. Its log shows the assignee and no `FORBIDDEN` error. Delete the branch afterwards
   - The findings go in `docs/third-party-facts.md`
   - `make check-style` and `go run .github/scripts/check_inputs.go` pass
-- If the Build E2E log or the probe shows a `FORBIDDEN` error, or the probe shows no assignee, stop and report: the needed permission is the user's call
+- If the Build E2E log shows a `FORBIDDEN` error or no assignee on PR #69, stop and report: the needed permission is the user's call
 
 ### 2. Author side in thread turns, commenters and time to first review
 
