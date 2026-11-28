@@ -25,9 +25,9 @@ func hashTestPR(number int, title string) prview.PR {
 			},
 			Repository: repository,
 		},
-		Author: prview.NewCollaborator(
+		ShownAuthors: []prview.Collaborator{prview.NewCollaborator(
 			githubclient.Collaborator{Login: "alice", Name: "Alice Anderson"}, "",
-		),
+		)},
 	}
 }
 

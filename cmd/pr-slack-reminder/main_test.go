@@ -2396,6 +2396,55 @@ func TestUpdateModeTakesCachedMergedPRsInsteadOfFetchingThem(t *testing.T) {
 	}
 }
 
+// The merged search finds PR 1 without assignees, so only the cache can name Alice.
+func TestUpdateModeShowsACachedMergedPRUnderItsCachedAssigneesWithTheInputOn(t *testing.T) {
+	tests := []struct {
+		name              string
+		input             *string
+		expectedRowByLine string
+	}{
+		{name: "input on", input: new("true"), expectedRowByLine: "by Alice Adams"},
+		{name: "unset input", input: nil, expectedRowByLine: "by Carol"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			overrides, _ := getFilePathOverrides(t)
+			overrides[config.InputRunMode] = config.RunModeUpdate
+			if tt.input != nil {
+				overrides[config.InputShowAssigneesAsAuthors] = *tt.input
+			}
+			testhelpers.SetTestEnvironment(t, testhelpers.GetDefaultConfigMinimal(), &overrides)
+			loadedState := getTestState(GetTestStateOptions{PRNumbers: []int{1}})
+			cachedPR := cachedMergedPR(1, "Cached PR 1", 2)
+			cachedPR.Assignees = []githubclient.Collaborator{{Login: "alice", Name: "Alice Adams"}}
+			loadedState.MergedPRCache = []githubclient.PR{cachedPR}
+
+			mockSlackAPI := mockslackclient.GetMockSlackAPI(mockslackclient.MockSlackClientOptions{})
+			err := main.Run(
+				mockgithubclient.MakeMockGitHubClientGetter(mockgithubclient.MockGitHubClientOptions{
+					MergedPRs: []*github.PullRequest{getTestPR(GetTestPROptions{
+						Number: 1, Title: "Searched PR 1", AuthorLogin: "carol",
+						State: "closed", Merged: true, MergedHoursAgo: 2,
+					})},
+					MockPreviousState: &loadedState,
+				}),
+				mockslackclient.MakeSlackClientGetter(mockSlackAPI),
+				false,
+			)
+
+			if err != nil {
+				t.Fatalf("Expected Run to succeed, got error: %v", err)
+			}
+			updatedMessage := mockSlackAPI.UpdatedMessage.Blocks
+			if !updatedMessage.SomePRItemContainsText("Cached PR 1") ||
+				!updatedMessage.SomePRItemContainsText(tt.expectedRowByLine) {
+				t.Errorf("Expected the cached PR 1 %s, got items %v", tt.expectedRowByLine, updatedMessage.GetAllPRItemTexts())
+			}
+		})
+	}
+}
+
 // PR 3 and 4 are merged inside the window. PR 6 is tracked and closed without merging, PR 7
 // tracked and merged before the window, PR 8 tracked and still open.
 func TestUpdateModeCachesOnlyMergedPRsWithCompleteReviewerInfo(t *testing.T) {

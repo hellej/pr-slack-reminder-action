@@ -1305,3 +1305,13 @@ complement of 1005, while `-Fix in:title` matched 1005, the same as no negation 
 - Each node is typed, so `__typename` tells a `User` from the union's other members
 - Non-null, so by GraphQL's null propagation an error on the field nulls the whole `pullRequest` node
 - Unverified: the token permission it needs. See [§ No GitHub page documents the token permission for any GraphQL field](#no-github-page-documents-the-token-permission-for-any-graphql-field-2026-09-12)
+
+## `assignedActors` reads a private repository's assignees under the E2E GitHub App token, at 1 to 2 more points per enrichment request [2026-11-28]
+
+- Source: this repo's Build E2E run 46184704379, job 141101883757, scenario "Multi-repository run with merge stats", PR #128, against the previous PR's run 46181883914 on the same code as `main`
+- `assignedActors` returned `hellej` for PR #69 in the private `hellej/pr-slack-reminder-test-repo-1`. No field error, no `FORBIDDEN`
+- That scenario's `rateLimit.cost` lines summed to 46, against 43 before
+  - The open-PR enrichment of 20 PRs went from 20 to 21
+  - The merged enrichment went from 7 to 9. The earlier run may have had one merged PR fewer
+- Scenarios with `show-assignees-as-authors` off cost the same as before
+- Unverified: whether `GITHUB_TOKEN` reads it in a private repository

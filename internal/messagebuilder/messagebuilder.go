@@ -254,10 +254,7 @@ func buildOpenPRBulletPoint(pr prview.PR) slack.RichTextElement {
 		),
 	}
 	elements = append(elements, buildAgeElements(pr)...)
-	elements = append(elements,
-		slack.NewRichTextSectionTextElement(" by ", &slack.RichTextSectionTextStyle{}),
-		getUserNameElement(pr),
-	)
+	elements = append(elements, buildBySegmentElements(pr)...)
 	staleApprovers, commenters := pr.ReviewerGroupsForOpenRow()
 	return slack.NewRichTextSection(append(
 		elements, getReviewersElements(pr.Approvers, staleApprovers, commenters, pr.MergeBlockers())...,
@@ -277,10 +274,7 @@ func buildMergedPRBulletPoint(pr prview.PR) slack.RichTextElement {
 			" "+mergedText, &slack.RichTextSectionTextStyle{Italic: true},
 		))
 	}
-	elements = append(elements,
-		slack.NewRichTextSectionTextElement(" by ", &slack.RichTextSectionTextStyle{}),
-		getUserNameElement(pr),
-	)
+	elements = append(elements, buildBySegmentElements(pr)...)
 	return slack.NewRichTextSection(append(
 		elements, getReviewersElements(pr.Approvers, pr.StaleApprovers, pr.Commenters, nil)...,
 	)...)
@@ -302,15 +296,21 @@ func buildAgeElements(pr prview.PR) []slack.RichTextSectionElement {
 	}
 }
 
-func getUserNameElement(pr prview.PR) slack.RichTextSectionElement {
-	if pr.Author.SlackUserID != "" {
-		return slack.NewRichTextSectionUserElement(
-			pr.Author.SlackUserID, &slack.RichTextSectionTextStyle{},
-		)
-	}
-	return slack.NewRichTextSectionTextElement(
-		pr.Author.GetGitHubName(), &slack.RichTextSectionTextStyle{},
+func buildBySegmentElements(pr prview.PR) []slack.RichTextSectionElement {
+	authorSeparator := slack.RichTextSectionElement(
+		slack.NewRichTextSectionTextElement(", ", &slack.RichTextSectionTextStyle{}),
 	)
+	return slices.Concat(
+		[]slack.RichTextSectionElement{slack.NewRichTextSectionTextElement(" by ", &slack.RichTextSectionTextStyle{})},
+		utilities.Intersperse(utilities.Map(pr.ShownAuthors, getUserNameElement), authorSeparator),
+	)
+}
+
+func getUserNameElement(user prview.Collaborator) slack.RichTextSectionElement {
+	if user.SlackUserID != "" {
+		return slack.NewRichTextSectionUserElement(user.SlackUserID, &slack.RichTextSectionTextStyle{})
+	}
+	return slack.NewRichTextSectionTextElement(user.GetGitHubName(), &slack.RichTextSectionTextStyle{})
 }
 
 // Takes the groups from its callers: an open row splits them by next action, a merged row doesn't.

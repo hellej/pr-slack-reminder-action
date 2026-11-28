@@ -358,6 +358,64 @@ func collapsePRsFromAuthorsScenario(name string, groupByRepository bool) snapsho
 	}
 }
 
+func assigned(pr *github.PullRequest, assignees ...*github.User) *github.PullRequest {
+	pr.Assignees = assignees
+	return pr
+}
+
+func assigneeUser(login, name string) *github.User {
+	return &github.User{Login: github.Ptr(login), Name: github.Ptr(name)}
+}
+
+// acme-ai opens PRs for alice (mapped) and bob (unmapped). #12 lists bob first, so an
+// implementation sorting the assignees fails. Of Dependabot's 3 PRs, #72 and #73 collapse and
+// #69, assigned to alice, keeps its own row. Alice approved her own merged #11.
+func assigneesShownAsAuthorsScenario() snapshotScenario {
+	alice, bob := assigneeUser("alice", "Alice Adams"), assigneeUser("bob", "Bob Brown")
+	byAcmeAI := func(number int, title string, options GetTestPROptions) *github.PullRequest {
+		options.Number = number
+		options.Title = title
+		options.AuthorLogin = "acme-ai"
+		options.AuthorName = "Acme AI"
+		options.HTMLURL = fmt.Sprintf("https://github.com/test-org/test-repo/pull/%d", number)
+		return getTestPR(options)
+	}
+	dependabot := func(number int, title string, ageHours float32) *github.PullRequest {
+		return getTestPR(GetTestPROptions{
+			Number: number, Title: title, AuthorLogin: "dependabot", AuthorType: "Bot", AgeHours: ageHours,
+			HTMLURL: fmt.Sprintf("https://github.com/test-org/test-repo/pull/%d", number),
+		})
+	}
+	return snapshotScenario{
+		name:         "assignees shown as authors",
+		writesCanvas: true,
+		configOverrides: map[string]any{
+			config.InputShowAssigneesAsAuthors:      true,
+			config.InputCollapsePRsFromAuthors:      "dependabot[bot]",
+			config.InputSlackUserIdByGitHubUsername: map[string]string{"alice": "U2234567890"},
+		},
+		prs: []*github.PullRequest{
+			assigned(byAcmeAI(12, "Add retries to the fetch", GetTestPROptions{AgeHours: 3}), bob, alice),
+			byAcmeAI(13, "Log the retry attempts", GetTestPROptions{AgeHours: 5}),
+			assigned(byAcmeAI(14, "Draft the retry backoff", GetTestPROptions{
+				AgeHours: 20, Draft: github.Ptr(true), UpdatedDaysAgo: 0.25,
+			}), bob),
+			assigned(dependabot(69, "Bump eslint from 8.40.0 to 10.15.0", 48), alice),
+			dependabot(72, "Bump vite from 5.0.0 to 5.1.0", 50),
+			dependabot(73, "Bump vitest from 1.0.0 to 1.1.0", 50),
+		},
+		mergedPRs: []*github.PullRequest{
+			assigned(byAcmeAI(11, "Retry the canvas write", GetTestPROptions{
+				AgeHours: 30, State: "closed", Merged: true, MergedHoursAgo: 2,
+			}), alice),
+		},
+		reviewsByPRNumber: map[int][]*github.PullRequestReview{
+			12: {mockgithubclient.NewReview("carol", "Carol Clark", "APPROVED")},
+			11: {mockgithubclient.NewReview("alice", "Alice Adams", "APPROVED")},
+		},
+	}
+}
+
 func withCanvas(scenario snapshotScenario) snapshotScenario {
 	scenario.writesCanvas = true
 	return scenario
@@ -366,6 +424,7 @@ func withCanvas(scenario snapshotScenario) snapshotScenario {
 func snapshotScenarios() []snapshotScenario {
 	return []snapshotScenario{
 		collapsePRsFromAuthorsScenario("collapse PRs from authors", false),
+		assigneesShownAsAuthorsScenario(),
 		withCanvas(collapsePRsFromAuthorsScenario("collapse PRs from authors grouped by repository", true)),
 		{
 			name:         "grouped by repository over two repositories",

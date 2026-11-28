@@ -623,8 +623,8 @@ func authorNodeJSON(user *github.User) map[string]any {
 	}
 }
 
-// A nil assignee renders a null node. A user type other than "User" renders as GitHub answers
-// `... on User { login name }` for it: the type alone.
+// A nil assignee renders a null node. A node of a type other than "User" renders `__typename`
+// alone, as GitHub does when the `... on User { login name }` fragment doesn't match.
 func assignedActorNodeJSON(user *github.User) map[string]any {
 	if user == nil {
 		return nil

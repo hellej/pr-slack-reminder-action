@@ -5,8 +5,10 @@ import (
 	"testing"
 
 	"github.com/hellej/pr-slack-reminder-action/internal/apiclients/githubclient"
+	"github.com/hellej/pr-slack-reminder-action/internal/config"
 	"github.com/hellej/pr-slack-reminder-action/internal/models"
 	"github.com/hellej/pr-slack-reminder-action/internal/prview"
+	"github.com/hellej/pr-slack-reminder-action/internal/utilities"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers"
 )
 
@@ -181,6 +183,60 @@ func TestCollapsedRowGetSearchURL(t *testing.T) {
 			row := prview.CollapsedRow{AuthorLogin: tt.authorLogin, PRs: tt.prs}
 			if got := row.GetSearchURL(); got != tt.expected {
 				t.Errorf("expected search URL\n%s\ngot\n%s", tt.expected, got)
+			}
+		})
+	}
+}
+
+func dependabotPR(number int, assigneeLogins ...string) githubclient.PR {
+	return githubclient.PR{
+		PullRequest: &githubclient.PullRequest{
+			Number: number,
+			Author: githubclient.Collaborator{Login: "dependabot[bot]"},
+		},
+		Assignees: utilities.Map(assigneeLogins, func(login string) githubclient.Collaborator {
+			return githubclient.Collaborator{Login: login}
+		}),
+	}
+}
+
+// A PR shown under its assignees is someone's, so it never collapses into the bot's row, and
+// counts nowhere toward MinPRsToCollapse.
+func TestRowsCollapsingPRsFromAuthorsGivesAPRShownUnderItsAssigneesItsOwnRow(t *testing.T) {
+	tests := []struct {
+		name                   string
+		prs                    []githubclient.PR
+		showAssigneesAsAuthors bool
+		expected               []string
+	}{
+		{
+			name:                   "two unassigned PRs collapse, the assigned one keeps its own row",
+			prs:                    []githubclient.PR{dependabotPR(1), dependabotPR(3, "alice"), dependabotPR(2)},
+			showAssigneesAsAuthors: true,
+			expected:               []string{"#3", "dependabot[bot]: #1 #2"},
+		},
+		{
+			name:                   "one unassigned PR beside an assigned one collapses nothing",
+			prs:                    []githubclient.PR{dependabotPR(1), dependabotPR(2, "alice")},
+			showAssigneesAsAuthors: true,
+			expected:               []string{"#1", "#2"},
+		},
+		{
+			name:                   "with the input off, the assigned PR collapses too",
+			prs:                    []githubclient.PR{dependabotPR(1), dependabotPR(2, "alice"), dependabotPR(3)},
+			showAssigneesAsAuthors: false,
+			expected:               []string{"dependabot[bot]: #1 #2 #3"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			prs := prview.BuildPRViews(tt.prs, config.ContentInputs{ShowAssigneesAsAuthors: tt.showAssigneesAsAuthors})
+
+			rows := prview.RowsCollapsingPRsFromAuthors(prs, []string{"dependabot[bot]"})
+
+			if got := testhelpers.DescribeRows(rows); !slices.Equal(got, tt.expected) {
+				t.Errorf("expected rows %q, got %q", tt.expected, got)
 			}
 		})
 	}

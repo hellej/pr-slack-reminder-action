@@ -92,7 +92,7 @@ func testPR(options prOptions) prview.PR {
 			Conflicting:               options.conflicting,
 			HasThreadWaitingForAuthor: options.threadWaitingForAuthor,
 		},
-		Author:         testCollaborator(options.authorName),
+		ShownAuthors:   []prview.Collaborator{testCollaborator(options.authorName)},
 		Approvers:      utilities.Map(options.approvers, testCollaborator),
 		Commenters:     utilities.Map(options.commenters, testCollaborator),
 		StaleApprovers: utilities.Map(options.staleApprovers, testCollaborator),

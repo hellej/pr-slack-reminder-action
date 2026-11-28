@@ -948,3 +948,50 @@ func TestMergeBlockersOfPRWithoutFetchedData(t *testing.T) {
 		t.Errorf("MergeBlockers() = %q, expected nil", blockers)
 	}
 }
+
+func TestBuildPRViewsShowsTheAssigneesAsAuthorsOnlyWithTheInputOn(t *testing.T) {
+	slackUserIdByGitHubUsername := map[string]string{"acme-ai": "U0000000001", "zed": "U0000000002"}
+	// zed before alice, so a sorted list fails.
+	assignees := []githubclient.Collaborator{{Login: "zed", Name: "Zed Zimmer"}, {Login: "alice", Name: "Alice Adams"}}
+
+	tests := []struct {
+		name                   string
+		assignees              []githubclient.Collaborator
+		showAssigneesAsAuthors bool
+		expected               []string
+	}{
+		{
+			name: "input on, with assignees", assignees: assignees, showAssigneesAsAuthors: true,
+			expected: []string{"zed U0000000002", "alice "},
+		},
+		{
+			name: "input on, without assignees", assignees: nil, showAssigneesAsAuthors: true,
+			expected: []string{"acme-ai U0000000001"},
+		},
+		{
+			name: "input off, with assignees from a cache saved while it was on", assignees: assignees,
+			showAssigneesAsAuthors: false,
+			expected:               []string{"acme-ai U0000000001"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pr := testPR(1, time.Now(), time.Now())
+			pr.Author = githubclient.Collaborator{Login: "acme-ai"}
+			pr.Assignees = tt.assignees
+
+			prViews := prview.BuildPRViews([]githubclient.PR{pr}, config.ContentInputs{
+				SlackUserIdByGitHubUsername: slackUserIdByGitHubUsername,
+				ShowAssigneesAsAuthors:      tt.showAssigneesAsAuthors,
+			})
+
+			shownAuthors := utilities.Map(prViews[0].ShownAuthors, func(c prview.Collaborator) string {
+				return c.Login + " " + c.SlackUserID
+			})
+			if !slices.Equal(shownAuthors, tt.expected) {
+				t.Errorf("ShownAuthors = %q, expected %q", shownAuthors, tt.expected)
+			}
+		})
+	}
+}

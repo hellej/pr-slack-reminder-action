@@ -22,7 +22,6 @@ const assignedActorsSelection = "assignedActors(first: 10) { nodes { __typename 
 
 var assigneesTestRepository = models.Repository{Owner: "o", Name: "repo"}
 
-// Records each query text, then answers through the mock transport.
 type queryRecordingTransport struct {
 	mockgithubclient.GraphQLTransport
 	mutex   sync.Mutex
@@ -56,7 +55,8 @@ func assignee(login, name, typename string) *github.User {
 	return &github.User{Login: github.Ptr(login), Name: github.Ptr(name), Type: github.Ptr(typename)}
 }
 
-// zed before alice, so a sorted list fails, with a null node and every non-User type between.
+// zed before alice, so a sorted list fails, with a null node and one of each non-User type
+// between them.
 func assignedPRFixture(merged bool) *github.PullRequest {
 	now := time.Now()
 	pr := makePRFixture(1, false, now.Add(-time.Hour), now)
@@ -82,17 +82,19 @@ type assigneesFetchPath struct {
 	fetch  func(client githubclient.Client) ([]githubclient.PR, error)
 }
 
-var assigneesFetchPaths = []assigneesFetchPath{
-	{
-		name: "FindOpenPRs",
-		fetch: func(client githubclient.Client) ([]githubclient.PR, error) {
-			result, err := client.FindOpenPRs(
-				context.Background(), []models.Repository{assigneesTestRepository}, noFilters,
-				githubclient.PRFetchOptions{},
-			)
-			return result.PRs, err
-		},
+var findOpenPRsFetchPath = assigneesFetchPath{
+	name: "FindOpenPRs",
+	fetch: func(client githubclient.Client) ([]githubclient.PR, error) {
+		result, err := client.FindOpenPRs(
+			context.Background(), []models.Repository{assigneesTestRepository}, noFilters,
+			githubclient.PRFetchOptions{},
+		)
+		return result.PRs, err
 	},
+}
+
+var assigneesFetchPaths = []assigneesFetchPath{
+	findOpenPRsFetchPath,
 	{
 		name:   "FindRecentlyMergedPRs",
 		merged: true,
@@ -219,7 +221,8 @@ func TestEachFetchPathLogsEachPRsAssigneesWhenReadingAssignees(t *testing.T) {
 	}
 }
 
-// A failed PR already logs its own error line, and its assignees were never read.
+// A failed PR already logs its own error line, and its assignees may be unread. Its assignee
+// line is skipped either way.
 func TestNoFetchPathLogsAssigneesForAPRWithAFailedFetch(t *testing.T) {
 	for _, path := range assigneesFetchPaths {
 		t.Run(path.name+", field error under the PR", func(t *testing.T) {
@@ -231,7 +234,7 @@ func TestNoFetchPathLogsAssigneesForAPRWithAFailedFetch(t *testing.T) {
 	t.Run("FindOpenPRs, null PR", func(t *testing.T) {
 		opts := assigneesTestOptions(false)
 		opts.ErrByPRNumber = map[int]error{1: errors.New("network timeout")}
-		assertLogsNoAssigneesLine(t, opts, assigneesFetchPaths[0])
+		assertLogsNoAssigneesLine(t, opts, findOpenPRsFetchPath)
 	})
 }
 

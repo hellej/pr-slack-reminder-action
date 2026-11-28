@@ -204,9 +204,13 @@ func prWithReviewers(
 	commentsFromUsers := utilities.Filter(node.Comments.Nodes, hasValidCommentAuthor)
 	timelineComments := utilities.Map(node.Comments.Nodes, timelineCommentFromNode)
 
+	assignees := utilities.Map(assignedUsers(node), collaboratorFromAuthorNode)
+	authorSide := slices.Concat([]Collaborator{pullRequest.Author}, assignees)
+
 	approvedByUsers := utilities.Map(approvingReviews, latestOpinionatedReviewAuthor)
 	staleApprovedByUsers, commentedByUsers := deriveStaleApproversAndCommenters(
-		pullRequest.Author.Login,
+		pullRequest.Author,
+		authorSide,
 		approvedByUsers,
 		utilities.Map(dismissedApprovals, dismissedReviewAuthor),
 		utilities.Map(submittedReviews, reviewAuthor),
@@ -214,23 +218,21 @@ func prWithReviewers(
 	)
 
 	return PR{
-		PullRequest:          pullRequest,
-		Repository:           repository,
-		ApprovedByUsers:      approvedByUsers,
-		CommentedByUsers:     commentedByUsers,
-		StaleApprovedByUsers: staleApprovedByUsers,
-		SnoozedUntil:         findActiveSnooze(timelineComments),
-		HasThreadWaitingForAuthor: hasThreadWaitingForPRAuthor(
-			node.ReviewThreads.Nodes, pullRequest.Author,
-		),
-		Conflicting:    node.Mergeable == conflictingMergeableState,
-		IsInMergeQueue: node.IsInMergeQueue,
+		PullRequest:               pullRequest,
+		Repository:                repository,
+		ApprovedByUsers:           approvedByUsers,
+		CommentedByUsers:          commentedByUsers,
+		StaleApprovedByUsers:      staleApprovedByUsers,
+		SnoozedUntil:              findActiveSnooze(timelineComments),
+		HasThreadWaitingForAuthor: hasThreadWaitingForAuthorSide(node.ReviewThreads.Nodes, authorSide),
+		Conflicting:               node.Mergeable == conflictingMergeableState,
+		IsInMergeQueue:            node.IsInMergeQueue,
 		HasOutstandingChangesRequest: hasOutstandingChangesRequest(
 			latestOpinionatedReviewsByOtherPeople, node.ReviewRequests.Nodes,
 		),
 		FirstReadyForReviewEventAt: firstReadyForReviewEventAt(node),
-		FirstReviewAt:              firstReviewAt(submittedReviews, pullRequest.Author),
-		Assignees:                  utilities.Map(assignedUsers(node), collaboratorFromAuthorNode),
+		FirstReviewAt:              firstReviewAt(submittedReviews, authorSide),
+		Assignees:                  assignees,
 	}
 }
 
@@ -241,9 +243,9 @@ func assignedUsers(node pullRequestNode) []*authorNode {
 }
 
 // The minimum, never the first node: reviews(last: 100) comes in an order GitHub doesn't document.
-func firstReviewAt(submittedReviews []reviewNode, prAuthor Collaborator) *time.Time {
+func firstReviewAt(submittedReviews []reviewNode, authorSide []Collaborator) *time.Time {
 	reviewsByOthers := utilities.Filter(submittedReviews, func(review reviewNode) bool {
-		return reviewAuthor(review).Login != prAuthor.Login
+		return !hasLoginAmong(authorSide, reviewAuthor(review).Login)
 	})
 	if len(reviewsByOthers) == 0 {
 		return nil
@@ -261,13 +263,13 @@ func firstReadyForReviewEventAt(node pullRequestNode) *time.Time {
 	return &node.ReadyForReviewEvents.Nodes[0].CreatedAt
 }
 
-func hasThreadWaitingForPRAuthor(threads []reviewThreadNode, prAuthor Collaborator) bool {
+func hasThreadWaitingForAuthorSide(threads []reviewThreadNode, authorSide []Collaborator) bool {
 	return slices.ContainsFunc(threads, func(thread reviewThreadNode) bool {
-		return !thread.IsResolved && isWaitingForPRAuthor(thread, prAuthor)
+		return !thread.IsResolved && isWaitingForAuthorSide(thread, authorSide)
 	})
 }
 
-func isWaitingForPRAuthor(thread reviewThreadNode, prAuthor Collaborator) bool {
+func isWaitingForAuthorSide(thread reviewThreadNode, authorSide []Collaborator) bool {
 	comments := thread.Comments.Nodes
 	if len(comments) == 0 {
 		return true
@@ -280,9 +282,9 @@ func isWaitingForPRAuthor(thread reviewThreadNode, prAuthor Collaborator) bool {
 	if isBotAuthorNode(lastCommentAuthor) {
 		return false
 	}
-	// The PR author's login came through collaboratorFromAuthorNode as well, so both sides
+	// The author side's logins came through collaboratorFromAuthorNode as well, so both sides
 	// spell the same account the same way.
-	return collaboratorFromAuthorNode(lastCommentAuthor).Login != prAuthor.Login
+	return !hasLoginAmong(authorSide, collaboratorFromAuthorNode(lastCommentAuthor).Login)
 }
 
 // Compares logins: the selection reads a name off a review's author, not off a requested reviewer.
