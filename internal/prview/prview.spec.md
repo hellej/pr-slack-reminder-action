@@ -5,7 +5,8 @@ Enriches fetched PRs with display-ready metadata, and owns the section model bot
 ## Behaviour
 
 - `BuildPRViews(prs, contentInputs)` returns PRs enriched for display, in the given order
-- Each collaborator (author, approvers, stale approvers, commenters) gets a Slack user ID attached when one is mapped for their GitHub login; unmapped users get an empty Slack ID
+- `ShownAuthors` holds the PR's `githubclient.PR.Assignees`, in their order, when `show-assignees-as-authors` is on and the PR has at least one. Otherwise it holds the GitHub author alone. The GitHub author is never shown beside the assignees
+- Each collaborator (shown authors, approvers, stale approvers, commenters) gets a Slack user ID attached when one is mapped for their GitHub login; unmapped users get an empty Slack ID
 - A PR's age counts from its ready-for-review time, `githubclient.PR.ReadyForReviewAt()`: its first switch from draft to ready, else its creation
 - A PR is flagged `IsOldPR` when an old-PR age threshold is configured and the PR's weekday age is past it. Weekday age leaves out Saturdays and Sundays, whole UTC days, so a PR that turned ready on a weekend starts counting Monday 00:00 UTC
 - `WeekdayTimeBetween(from, to)` is that weekday time, also read by [internal/mergestats](../mergestats/mergestats.spec.md). Zero when `from` is not before `to`. It walks one day at a time, so on a zero `from` it walks from year 1: callers guard it
@@ -49,10 +50,12 @@ Enriches fetched PRs with display-ready metadata, and owns the section model bot
   - several: `https://github.com/search?type=pullrequests&q=<query>`, the query ending in one `repo:<owner>/<name>` per repository, in the row's order
   - the query is form-encoded: spaces as `+`, `:` and `/` escaped
 - `RowsCollapsingPRsFromAuthors(prs, collapsePRsFromAuthors)` turns PRs into rows:
-  - an author in `collapsePRsFromAuthors` with at least `MinPRsToCollapse` (2) of the given PRs gets one `CollapsedRow`; a lone PR by such an author stays a `PR` row
+  - an author in `collapsePRsFromAuthors` with at least `MinPRsToCollapse` (2) of the given PRs not shown under assignees gets one `CollapsedRow`; a lone PR by such an author stays a `PR` row
   - first every PR not collapsed, in the given order, then the collapsed rows, in `collapsePRsFromAuthors` order. Each collapsed row keeps the given order of its PRs
   - logins match exactly, case included, and an author listed twice still gets one row
   - it reads only the PRs it is given, so a caller collapsing per repository group gets a per group threshold
+  - a PR shown under its assignees keeps its own row, among the PRs not collapsed, and doesn't count toward `MinPRsToCollapse`. So when only one PR by a listed author is not shown under assignees, that PR keeps its own row, as a lone PR does
+  - authors match by the GitHub author's login, whatever the PR shows. `GetSearchURL()` searches by it too
 
 ## Doesn't Do
 
@@ -72,4 +75,5 @@ Enriches fetched PRs with display-ready metadata, and owns the section model bot
 - A PR with a zero ready-for-review time, which takes a zero creation time and no ready-for-review event, counts as old whenever a threshold is set, whatever the threshold value
 - Weekday age takes weekends as UTC days, so far from UTC they sit hours off local midnight: in Helsinki, Saturday starts at 02:00 or 03:00
 - The age text counts weekends while the old-PR check doesn't, so a PR reading "4 days ago" can sit unflagged under a 72 hour threshold
+- An assignee can approve their own PR, an AI-opened one included. The approval counts, the row shows them under ✅ with no marker, and the PR can be ready to merge, as GitHub allows
 - An old-PR threshold of 0 turns the check off instead of flagging every PR as old

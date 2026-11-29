@@ -21,7 +21,7 @@ func TestBuildGetPRsQuery(t *testing.T) {
 		{Repository: testRepositories[1], Number: 222},
 	}
 
-	query := buildPullRequestsQuery(references, fullPullRequestFragment.selection())
+	query := buildPullRequestsQuery(references, fullPullRequestFragment(false).selection())
 
 	requiredFragments := []string{
 		"query($owner0:String!,$name0:String!,$num0:Int!,$owner1:String!,$name1:String!,$num1:Int!)",
@@ -115,7 +115,7 @@ func TestGetPRsByRefFailsOnAnUnfetchedPullRequest(t *testing.T) {
 				{Repository: testRepositories[0], Number: 1},
 				{Repository: testRepositories[0], Number: 2},
 			}
-			prs, err := testClient.getPRsByRef(context.Background(), references)
+			prs, err := testClient.getPRsByRef(context.Background(), references, false)
 
 			if err == nil {
 				t.Fatalf("expected error %q, got %d PRs", tt.expectedMessage, len(prs))
@@ -136,7 +136,7 @@ func TestGetPRsFetchesOnlyTheFirstMaxPRsToFetchRefs(t *testing.T) {
 	for index := range references {
 		references[index] = models.PullRequestRef{Repository: testRepositories[0], Number: index + 1}
 	}
-	if _, err := testClient.GetPRs(context.Background(), references, noTestFilters); err != nil {
+	if _, err := testClient.GetPRs(context.Background(), references, noTestFilters, PRFetchOptions{}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -160,6 +160,7 @@ func TestGetPRsKeepsASnoozedPR(t *testing.T) {
 		context.Background(),
 		[]models.PullRequestRef{{Repository: testRepositories[0], Number: 1}},
 		noTestFilters,
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

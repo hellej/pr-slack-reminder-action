@@ -1298,3 +1298,20 @@ complement of 1005, while `-Fix in:title` matched 1005, the same as no negation 
 - Scorecard never queries GitHub's artifact attestations API, so `actions/attest-build-provenance` alone scores nothing
   - Its bundle uploaded as a `.sigstore.json` asset scores 8, not 10
 - Unchecked: whether an immutable release without assets is scored
+
+## `PullRequest.assignedActors` is a non-null `AssigneeConnection!` over `union Assignee = Bot | Mannequin | Organization | User` [2026-11-28]
+
+- Source: [GitHub's public GraphQL schema](https://docs.github.com/public/fpt/schema.docs.graphql), read for [plan 023](plans/023_show-assignees-as-authors.md), 2026-11-28. No preview or deprecation directive on the field
+- Each node is typed, so `__typename` tells a `User` from the union's other members
+- Non-null, so by GraphQL's null propagation an error on the field nulls the whole `pullRequest` node
+- Unverified: the token permission it needs. See [§ No GitHub page documents the token permission for any GraphQL field](#no-github-page-documents-the-token-permission-for-any-graphql-field-2026-09-12)
+
+## `assignedActors` reads a private repository's assignees under the E2E GitHub App token, at about 1 more point on the open-PR enrichment [2026-11-28]
+
+- Source: this repo's Build E2E run 46184704379, job 141101883757, scenario "Multi-repository run with merge stats", PR #128, against the previous PR's run 46181883914, job 141093068594, on the same code as `main`. Each enrichment's `rateLimit.cost` line is followed by that batch's assignee log lines, which tell the fetches apart
+- `assignedActors` returned `hellej` for PR #69 in the private `hellej/pr-slack-reminder-test-repo-1`. No field error, no `FORBIDDEN`
+- The open-PR enrichment of 20 PRs went from 20 to 21
+- The `FindRecentlyMergedPRs` enrichment of 6 PRs stayed at 6
+- The merge stats enrichment (`FindPRsMergedSince`) of 8 PRs went from 7 to 9, though the earlier run may have had one PR fewer. It no longer selects `assignedActors`, so this figure no longer applies
+- Scenarios with `show-assignees-as-authors` off cost the same as before
+- Unverified: whether `GITHUB_TOKEN` reads it in a private repository

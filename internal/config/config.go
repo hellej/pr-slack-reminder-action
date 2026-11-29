@@ -40,6 +40,7 @@ const (
 	InputCollapsePRsFromAuthors      string = "collapse-prs-from-authors"
 	InputShowMergedPRsInMessage      string = "show-merged-prs-in-message"
 	InputShowMergeStatsInMessage     string = "show-merge-stats-in-message"
+	InputShowAssigneesAsAuthors      string = "show-assignees-as-authors"
 
 	MaxRepositories int = 30
 
@@ -84,6 +85,7 @@ type ContentInputs struct {
 	ShowMergedPRsInMessage      bool
 	// Nil leaves the choice to the run. See [config.spec.md § Behaviour](config.spec.md#behaviour)
 	ShowMergeStatsInMessage *bool
+	ShowAssigneesAsAuthors  bool
 }
 
 func (c Config) Print() {
@@ -133,9 +135,10 @@ func GetConfig() (Config, error) {
 	)
 	showMergedPRsInMessage, err12 := inputhelpers.GetInputBoolOr(InputShowMergedPRsInMessage, true)
 	showMergeStatsInMessage, err13 := inputhelpers.GetInputOptionalBool(InputShowMergeStatsInMessage)
+	showAssigneesAsAuthors, err14 := inputhelpers.GetInputBool(InputShowAssigneesAsAuthors)
 
 	if err := errors.Join(
-		err1, err2, err3, err4, err5, err6, err7, err8, err9, err10, err11, err12, err13,
+		err1, err2, err3, err4, err5, err6, err7, err8, err9, err10, err11, err12, err13, err14,
 	); err != nil {
 		return Config{}, err
 	}
@@ -173,6 +176,7 @@ func GetConfig() (Config, error) {
 			CollapsePRsFromAuthors:      collapsePRsFromAuthors,
 			ShowMergedPRsInMessage:      showMergedPRsInMessage,
 			ShowMergeStatsInMessage:     showMergeStatsInMessage,
+			ShowAssigneesAsAuthors:      showAssigneesAsAuthors,
 		},
 		PRTrackerCanvasID: prTrackerCanvasID,
 	}

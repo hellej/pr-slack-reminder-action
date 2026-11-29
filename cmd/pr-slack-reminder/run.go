@@ -57,7 +57,8 @@ func Run(
 
 	generatedAt := time.Now().UTC()
 	openPRs, err := findOpenPRs(githubClient, cfg, githubclient.PRFetchOptions{
-		IncludeDrafts: cfg.CanvasEnabled(),
+		IncludeDrafts:      cfg.CanvasEnabled(),
+		IsReadingAssignees: cfg.ContentInputs.ShowAssigneesAsAuthors,
 	})
 	if err != nil {
 		return err
@@ -420,7 +421,7 @@ func fetchPRsByRef(
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), prFetchTimeout)
 	defer cancel()
-	return githubClient.GetPRs(ctx, refs, cfg.GetFiltersForRepository)
+	return githubClient.GetPRs(ctx, refs, cfg.GetFiltersForRepository, toPrFetchOptions(cfg))
 }
 
 func findOpenPRs(
@@ -447,7 +448,12 @@ func findRecentlyMergedPRs(
 		cfg.GetFiltersForRepository,
 		generatedAt.Add(-githubclient.RecentlyMergedWindow),
 		mergedPRCache,
+		toPrFetchOptions(cfg),
 	)
+}
+
+func toPrFetchOptions(cfg config.Config) githubclient.PRFetchOptions {
+	return githubclient.PRFetchOptions{IsReadingAssignees: cfg.ContentInputs.ShowAssigneesAsAuthors}
 }
 
 func computeMergeStats(

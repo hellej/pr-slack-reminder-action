@@ -18,6 +18,7 @@ import (
 
 	"github.com/google/go-github/v78/github"
 	"github.com/hellej/pr-slack-reminder-action/internal/apiclients/retry"
+	"github.com/hellej/pr-slack-reminder-action/testhelpers/loghelpers"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers/retryhelpers"
 )
 
@@ -382,7 +383,7 @@ func TestFetchLatestArtifactByName(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			retryPolicy, recorder := retryhelpers.SkipAndRecordWaits()
-			logOutput := captureLogOutput(t)
+			logOutput := loghelpers.CaptureLog(t)
 			artifacts := tt.artifacts
 			if artifacts == nil {
 				artifacts = []*github.Artifact{testArtifact(123, time.Hour)}

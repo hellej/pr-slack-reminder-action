@@ -15,6 +15,7 @@ import (
 
 	"github.com/hellej/pr-slack-reminder-action/internal/apiclients/slackclient"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers"
+	"github.com/hellej/pr-slack-reminder-action/testhelpers/loghelpers"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers/retryhelpers"
 )
 
@@ -632,7 +633,7 @@ func TestSlackCallsRetryTransientFailures(t *testing.T) {
 
 		for _, scenario := range scenarios {
 			t.Run(slackCall.apiName+": "+scenario.name, func(t *testing.T) {
-				logOutput := testhelpers.CaptureLog(t)
+				logOutput := loghelpers.CaptureLog(t)
 				mockAPI := &mockSlackAPI{}
 				slackCall.scriptErrors(mockAPI, scenario.errs)
 				startedAt := time.Now()

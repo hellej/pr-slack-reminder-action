@@ -62,6 +62,7 @@ runs:
           bob: U08EVPGNWER
         old-pr-threshold-hours: 48
         show-merge-stats-in-message: true
+        show-assignees-as-authors: true
 
     - name: Run with canvas link
       uses: ./

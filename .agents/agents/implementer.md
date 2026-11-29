@@ -16,7 +16,8 @@ Do not commit. Leave the changes in the working tree for review.
 
 If you get review feedback on changes you already made, fix them per the `coding` skill:
 failing test first, then the fix. Say so if a finding is wrong instead of changing working
-code to satisfy it.
+code to satisfy it. Apply a suggested name only if it meets the naming rules in
+[AGENTS.md § Code Style](../../AGENTS.md#code-style), else propose one that does.
 
 Report back: every file you changed or added, including untracked ones, the test result,
 each deviation from the plan, and anything you had to decide that the task left open.

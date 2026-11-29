@@ -95,6 +95,7 @@ func setEnvFromConfig(t *testing.T, c TestConfig, overrides *map[string]any) {
 	setInputEnv(t, overrides, config.InputShowMergedPRsInMessage, nil)
 	// Left unset unless overridden: unset defers to the merge stats day.
 	setInputEnv(t, overrides, config.InputShowMergeStatsInMessage, nil)
+	setInputEnv(t, overrides, config.InputShowAssigneesAsAuthors, nil)
 }
 
 func setEnv(t *testing.T, overrides *map[string]any, envName string, value any) {

@@ -53,14 +53,15 @@ func RowsCollapsingPRsFromAuthors(prs []PR, collapsePRsFromAuthors []string) []R
 	collapsedRows := utilities.Filter(
 		utilities.Map(authorsToCollapse, func(author string) CollapsedRow {
 			return CollapsedRow{AuthorLogin: author, PRs: utilities.Filter(prs, func(pr PR) bool {
-				return pr.getAuthorLogin() == author
+				return pr.collapsesUnder(author)
 			})}
 		}),
 		func(row CollapsedRow) bool { return len(row.PRs) >= MinPRsToCollapse },
 	)
-	authorsOfCollapsedRows := utilities.Map(collapsedRows, func(row CollapsedRow) string { return row.AuthorLogin })
 	prsNotCollapsed := utilities.Filter(prs, func(pr PR) bool {
-		return !slices.Contains(authorsOfCollapsedRows, pr.getAuthorLogin())
+		return !slices.ContainsFunc(collapsedRows, func(row CollapsedRow) bool {
+			return pr.collapsesUnder(row.AuthorLogin)
+		})
 	})
 	return slices.Concat(
 		utilities.Map(prsNotCollapsed, func(pr PR) Row { return pr }),
@@ -68,8 +69,8 @@ func RowsCollapsingPRsFromAuthors(prs []PR, collapsePRsFromAuthors []string) []R
 	)
 }
 
-func (pr PR) getAuthorLogin() string {
-	return pr.PullRequest.Author.Login
+func (pr PR) collapsesUnder(author string) bool {
+	return !pr.isShownUnderAssignees && pr.PullRequest.Author.Login == author
 }
 
 // The search lists every PR of the author in that state, not only the row's. See [prview.spec.md § Doesn't Do](prview.spec.md#doesnt-do)

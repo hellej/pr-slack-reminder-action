@@ -94,9 +94,12 @@ type PR struct {
 	CommentedByUsers []Collaborator // reviewers who commented the PR, neither approving it nor a stale approver
 	// Users whose approval was dismissed. See [githubclient.spec.md § Oddities](githubclient.spec.md#oddities)
 	StaleApprovedByUsers []Collaborator `json:",omitempty"`
-	SnoozedUntil         *time.Time
-	// An unresolved review thread whose last comment is neither the author's nor a bot's. A
-	// thread with no comments, or one whose last commenter GitHub no longer reports, counts too.
+	// Empty unless the fetch had PRFetchOptions.IsReadingAssignees on. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
+	Assignees    []Collaborator `json:",omitempty"`
+	SnoozedUntil *time.Time
+	// An unresolved review thread whose last comment came from someone other than the assignees
+	// (the GitHub author when there are none) or a bot. A thread with no comments, or one whose
+	// last commenter GitHub no longer reports, counts too.
 	HasThreadWaitingForAuthor    bool
 	Conflicting                  bool // cannot be merged as it stands
 	HasOutstandingChangesRequest bool
@@ -104,7 +107,7 @@ type PR struct {
 	IsInMergeQueue bool `json:",omitempty"`
 	// Nil without a draft-to-ready switch. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
 	FirstReadyForReviewEventAt *time.Time
-	// Nil without a submitted review by a person other than the author. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
+	// Nil without a submitted review by a person other than the GitHub author. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
 	FirstReviewAt *time.Time
 	// False after a failed enrichment. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
 	HasCompleteReviewerInfo bool
@@ -166,19 +169,21 @@ func (c Collaborator) GetGitHubName() string {
 	return cmp.Or(c.Name, c.Login)
 }
 
+// GitHub counts an assignee's approval, so stale approvers leave out the GitHub author alone.
+// Commenters leave out the assignees, else the GitHub author. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
 func deriveStaleApproversAndCommenters(
-	authorLogin string,
-	approvedBy, dismissedApprovers, reviewAuthors, timelineCommenters []Collaborator,
+	author Collaborator,
+	assigneesOrAuthor, approvedBy, dismissedApprovers, reviewAuthors, timelineCommenters []Collaborator,
 ) (staleApprovedBy, commentedBy []Collaborator) {
 	staleApprovedBy = utilities.Filter(
 		utilities.UniqueFunc(dismissedApprovers, isUniqueCollaborator),
-		isNotAuthorOrListedReviewer(authorLogin, approvedBy),
+		isNotAmong(slices.Concat([]Collaborator{author}, approvedBy)),
 	)
 
 	allCommenters := slices.Concat(reviewAuthors, timelineCommenters)
 	commentedBy = utilities.Filter(
 		utilities.UniqueFunc(allCommenters, isUniqueCollaborator),
-		isNotAuthorOrListedReviewer(authorLogin, slices.Concat(approvedBy, staleApprovedBy)),
+		isNotAmong(slices.Concat(assigneesOrAuthor, approvedBy, staleApprovedBy)),
 	)
 	return staleApprovedBy, commentedBy
 }
@@ -187,11 +192,10 @@ func isUniqueCollaborator(a, b Collaborator) bool {
 	return a.Login == b.Login
 }
 
-func isNotAuthorOrListedReviewer(authorLogin string, listedReviewers []Collaborator) func(c Collaborator) bool {
-	return func(c Collaborator) bool {
-		return c.Login != authorLogin &&
-			!slices.ContainsFunc(listedReviewers, func(listed Collaborator) bool {
-				return c.Login == listed.Login
-			})
-	}
+func isNotAmong(collaborators []Collaborator) func(c Collaborator) bool {
+	return func(c Collaborator) bool { return !hasLoginAmong(collaborators, c.Login) }
+}
+
+func hasLoginAmong(collaborators []Collaborator, login string) bool {
+	return slices.ContainsFunc(collaborators, func(c Collaborator) bool { return c.Login == login })
 }

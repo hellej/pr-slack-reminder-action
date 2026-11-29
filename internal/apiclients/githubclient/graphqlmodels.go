@@ -124,6 +124,9 @@ type pullRequestNode struct {
 	// See [third-party-facts.md § `timelineItems` filters `itemTypes` before paging and returns events oldest first, measured only](../../../docs/third-party-facts.md#timelineitems-filters-itemtypes-before-paging-and-returns-events-oldest-first-measured-only-2026-10-03)
 	ReadyForReviewEvents connection[readyForReviewEventNode]  `json:"timelineItems"`
 	ReviewDismissals     connection[reviewDismissedEventNode] `json:"reviewDismissals"`
+
+	// A node is null, or one of the Assignee union's types. See [third-party-facts.md § `PullRequest.assignedActors` is a non-null `AssigneeConnection!` over `union Assignee = Bot | Mannequin | Organization | User`](../../../docs/third-party-facts.md#pullrequestassignedactors-is-a-non-null-assigneeconnection-over-union-assignee--bot--mannequin--organization--user-2026-11-28)
+	AssignedActors connection[*authorNode] `json:"assignedActors"`
 }
 
 func collaboratorFromAuthorNode(author *authorNode) Collaborator {
@@ -201,9 +204,13 @@ func prWithReviewers(
 	commentsFromUsers := utilities.Filter(node.Comments.Nodes, hasValidCommentAuthor)
 	timelineComments := utilities.Map(node.Comments.Nodes, timelineCommentFromNode)
 
+	assignees := utilities.Map(assignedUsers(node), collaboratorFromAuthorNode)
+	assigneesOrAuthor := assigneesOrAuthorOf(pullRequest.Author, assignees)
+
 	approvedByUsers := utilities.Map(approvingReviews, latestOpinionatedReviewAuthor)
 	staleApprovedByUsers, commentedByUsers := deriveStaleApproversAndCommenters(
-		pullRequest.Author.Login,
+		pullRequest.Author,
+		assigneesOrAuthor,
 		approvedByUsers,
 		utilities.Map(dismissedApprovals, dismissedReviewAuthor),
 		utilities.Map(submittedReviews, reviewAuthor),
@@ -211,23 +218,35 @@ func prWithReviewers(
 	)
 
 	return PR{
-		PullRequest:          pullRequest,
-		Repository:           repository,
-		ApprovedByUsers:      approvedByUsers,
-		CommentedByUsers:     commentedByUsers,
-		StaleApprovedByUsers: staleApprovedByUsers,
-		SnoozedUntil:         findActiveSnooze(timelineComments),
-		HasThreadWaitingForAuthor: hasThreadWaitingForPRAuthor(
-			node.ReviewThreads.Nodes, pullRequest.Author,
-		),
-		Conflicting:    node.Mergeable == conflictingMergeableState,
-		IsInMergeQueue: node.IsInMergeQueue,
+		PullRequest:               pullRequest,
+		Repository:                repository,
+		ApprovedByUsers:           approvedByUsers,
+		CommentedByUsers:          commentedByUsers,
+		StaleApprovedByUsers:      staleApprovedByUsers,
+		SnoozedUntil:              findActiveSnooze(timelineComments),
+		HasThreadWaitingForAuthor: hasThreadWaitingForAssigneesOrAuthor(node.ReviewThreads.Nodes, assigneesOrAuthor),
+		Conflicting:               node.Mergeable == conflictingMergeableState,
+		IsInMergeQueue:            node.IsInMergeQueue,
 		HasOutstandingChangesRequest: hasOutstandingChangesRequest(
 			latestOpinionatedReviewsByOtherPeople, node.ReviewRequests.Nodes,
 		),
 		FirstReadyForReviewEventAt: firstReadyForReviewEventAt(node),
 		FirstReviewAt:              firstReviewAt(submittedReviews, pullRequest.Author),
+		Assignees:                  assignees,
 	}
+}
+
+func assigneesOrAuthorOf(author Collaborator, assignees []Collaborator) []Collaborator {
+	if len(assignees) > 0 {
+		return assignees
+	}
+	return []Collaborator{author}
+}
+
+func assignedUsers(node pullRequestNode) []*authorNode {
+	return utilities.Filter(node.AssignedActors.Nodes, func(actor *authorNode) bool {
+		return actor != nil && actor.Typename == userTypename
+	})
 }
 
 // The minimum, never the first node: reviews(last: 100) comes in an order GitHub doesn't document.
@@ -251,13 +270,13 @@ func firstReadyForReviewEventAt(node pullRequestNode) *time.Time {
 	return &node.ReadyForReviewEvents.Nodes[0].CreatedAt
 }
 
-func hasThreadWaitingForPRAuthor(threads []reviewThreadNode, prAuthor Collaborator) bool {
+func hasThreadWaitingForAssigneesOrAuthor(threads []reviewThreadNode, assigneesOrAuthor []Collaborator) bool {
 	return slices.ContainsFunc(threads, func(thread reviewThreadNode) bool {
-		return !thread.IsResolved && isWaitingForPRAuthor(thread, prAuthor)
+		return !thread.IsResolved && isWaitingForAssigneesOrAuthor(thread, assigneesOrAuthor)
 	})
 }
 
-func isWaitingForPRAuthor(thread reviewThreadNode, prAuthor Collaborator) bool {
+func isWaitingForAssigneesOrAuthor(thread reviewThreadNode, assigneesOrAuthor []Collaborator) bool {
 	comments := thread.Comments.Nodes
 	if len(comments) == 0 {
 		return true
@@ -270,9 +289,9 @@ func isWaitingForPRAuthor(thread reviewThreadNode, prAuthor Collaborator) bool {
 	if isBotAuthorNode(lastCommentAuthor) {
 		return false
 	}
-	// The PR author's login came through collaboratorFromAuthorNode as well, so both sides
-	// spell the same account the same way.
-	return collaboratorFromAuthorNode(lastCommentAuthor).Login != prAuthor.Login
+	// These logins came through collaboratorFromAuthorNode as well, so both sides spell the same
+	// account the same way.
+	return !hasLoginAmong(assigneesOrAuthor, collaboratorFromAuthorNode(lastCommentAuthor).Login)
 }
 
 // Compares logins: the selection reads a name off a review's author, not off a requested reviewer.

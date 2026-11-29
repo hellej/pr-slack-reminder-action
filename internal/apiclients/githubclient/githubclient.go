@@ -34,6 +34,7 @@ type Client interface {
 		getFiltersForRepository func(repo models.Repository) config.Filters,
 		mergedSince time.Time,
 		mergedPRCache []PR,
+		fetchOptions PRFetchOptions,
 	) ([]PR, error)
 	FindPRsMergedSince(
 		ctx context.Context,
@@ -45,6 +46,7 @@ type Client interface {
 		ctx context.Context,
 		references []models.PullRequestRef,
 		getFiltersForRepository func(repo models.Repository) config.Filters,
+		fetchOptions PRFetchOptions,
 	) ([]PR, error)
 	FetchLatestArtifactByName(
 		ctx context.Context,
@@ -124,7 +126,9 @@ const MaxMergedPRsToFetch = 6
 const RecentlyMergedWindow = 7 * 24 * time.Hour
 
 type PRFetchOptions struct {
-	IncludeDrafts bool
+	IncludeDrafts bool // read by FindOpenPRs alone
+	// Set by show-assignees-as-authors. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
+	IsReadingAssignees bool
 }
 
 type OpenPRsResult struct {
@@ -162,7 +166,7 @@ func (c *client) FindOpenPRs(
 	)
 	logFoundOpenPRs(prResults, fetchOptions.IncludeDrafts)
 
-	prs, err := c.enrichPRsWithReviewInfo(ctx, prResults)
+	prs, err := c.enrichPRsWithReviewInfo(ctx, prResults, fetchOptions.IsReadingAssignees)
 	if err != nil {
 		return OpenPRsResult{}, err
 	}
@@ -185,6 +189,7 @@ func (c *client) FindRecentlyMergedPRs(
 	getFiltersForRepository func(repo models.Repository) config.Filters,
 	mergedSince time.Time,
 	mergedPRCache []PR,
+	fetchOptions PRFetchOptions,
 ) ([]PR, error) {
 	log.Printf("Fetching recently merged pull requests for repositories: %v", repositories)
 
@@ -203,7 +208,7 @@ func (c *client) FindRecentlyMergedPRs(
 		"Taking %d of the recently merged pull requests from the cache",
 		len(mergedPRs)-len(uncachedPRs),
 	)
-	enrichedPRs := c.enrichMergedPRs(ctx, uncachedPRs)
+	enrichedPRs := c.enrichMergedPRs(ctx, uncachedPRs, fetchOptions.IsReadingAssignees)
 
 	return utilities.Map(mergedPRs, func(result PRResult) PR {
 		if cachedPR, isCached := findPROfResult(mergedPRCache, result); isCached {
@@ -234,7 +239,7 @@ func (c *client) FindPRsMergedSince(
 	if len(mergedPRs) == 0 {
 		return []PR{}, nil
 	}
-	return c.enrichPRsWithReviewInfo(ctx, mergedPRs)
+	return c.enrichPRsWithReviewInfo(ctx, mergedPRs, false) // the merge stats read no field the assignees change
 }
 
 // The search cutoff is a day, so the exact window cut happens here. Search cannot order by merge
@@ -257,11 +262,13 @@ func (c *client) findMergedPRResultsSince(
 }
 
 // An empty slice makes enrichPRsWithReviewInfo log a fetch it never sends, so that case skips it.
-func (c *client) enrichMergedPRs(ctx context.Context, prResults []PRResult) []PR {
+func (c *client) enrichMergedPRs(
+	ctx context.Context, prResults []PRResult, isReadingAssignees bool,
+) []PR {
 	if len(prResults) == 0 {
 		return nil
 	}
-	enrichedPRs, err := c.enrichPRsWithReviewInfo(ctx, prResults)
+	enrichedPRs, err := c.enrichPRsWithReviewInfo(ctx, prResults, isReadingAssignees)
 	if err != nil {
 		log.Printf("Unable to fetch reviewers for the merged pull requests: %v", err)
 		return utilities.Map(prResults, prWithoutReviewers)
@@ -315,6 +322,7 @@ func (c *client) GetPRs(
 	ctx context.Context,
 	references []models.PullRequestRef,
 	getFiltersForRepository func(repo models.Repository) config.Filters,
+	fetchOptions PRFetchOptions,
 ) ([]PR, error) {
 	if len(references) > MaxPRsToFetch {
 		log.Printf(
@@ -326,7 +334,7 @@ func (c *client) GetPRs(
 		log.Printf("Fetching %d pull requests", len(references))
 	}
 
-	fetchedPRs, err := c.getPRsByRef(ctx, references)
+	fetchedPRs, err := c.getPRsByRef(ctx, references, fetchOptions.IsReadingAssignees)
 	if err != nil {
 		return nil, err
 	}

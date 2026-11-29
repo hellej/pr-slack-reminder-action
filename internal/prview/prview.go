@@ -20,11 +20,14 @@ const RecentActivityThreshold = 24 * time.Hour
 
 type PR struct {
 	*githubclient.PR
-	Author         Collaborator
+	// The assignees, or the GitHub author alone. See [prview.spec.md § Behaviour](prview.spec.md#behaviour)
+	ShownAuthors   []Collaborator
 	Approvers      []Collaborator
 	Commenters     []Collaborator // Users who commented on the PR, neither approving it nor a stale approver
 	StaleApprovers []Collaborator // Users whose approval was dismissed
 	IsOldPR        bool           // Weekday age past the old-PR threshold
+
+	isShownUnderAssignees bool
 }
 
 type Collaborator struct {
@@ -149,16 +152,25 @@ func BuildPRViews(prs []githubclient.PR, config config.ContentInputs) []PR {
 }
 
 func buildPRView(pr githubclient.PR, config config.ContentInputs) PR {
+	isShownUnderAssignees := config.ShowAssigneesAsAuthors && len(pr.Assignees) > 0
 	return PR{
-		PR:         &pr,
-		Author:     NewCollaborator(pr.Author, config.SlackUserIdByGitHubUsername[pr.Author.Login]),
-		Approvers:  withSlackUserIds(pr.ApprovedByUsers, config.SlackUserIdByGitHubUsername),
-		Commenters: withSlackUserIds(pr.CommentedByUsers, config.SlackUserIdByGitHubUsername),
+		PR:                    &pr,
+		ShownAuthors:          withSlackUserIds(shownAuthors(pr, isShownUnderAssignees), config.SlackUserIdByGitHubUsername),
+		isShownUnderAssignees: isShownUnderAssignees,
+		Approvers:             withSlackUserIds(pr.ApprovedByUsers, config.SlackUserIdByGitHubUsername),
+		Commenters:            withSlackUserIds(pr.CommentedByUsers, config.SlackUserIdByGitHubUsername),
 		StaleApprovers: withSlackUserIds(
 			pr.StaleApprovedByUsers, config.SlackUserIdByGitHubUsername,
 		),
 		IsOldPR: isWeekdayAgeOver(pr, config.OldPRThresholdHours),
 	}
+}
+
+func shownAuthors(pr githubclient.PR, isShownUnderAssignees bool) []githubclient.Collaborator {
+	if isShownUnderAssignees {
+		return pr.Assignees
+	}
+	return []githubclient.Collaborator{pr.Author}
 }
 
 func withSlackUserIds(

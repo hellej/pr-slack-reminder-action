@@ -14,6 +14,7 @@ import (
 	"github.com/hellej/pr-slack-reminder-action/internal/config"
 	"github.com/hellej/pr-slack-reminder-action/internal/models"
 	"github.com/hellej/pr-slack-reminder-action/internal/utilities"
+	"github.com/hellej/pr-slack-reminder-action/testhelpers/loghelpers"
 	"github.com/hellej/pr-slack-reminder-action/testhelpers/retryhelpers"
 )
 
@@ -150,7 +151,7 @@ func TestSearchMergedPRsMapsNodesPerAlias(t *testing.T) {
 }
 
 func TestSearchMergedPRsLogsTruncatedRepository(t *testing.T) {
-	captured := captureLogOutput(t)
+	captured := loghelpers.CaptureLog(t)
 	transport := &recordingTransport{
 		status: 200,
 		responseBody: searchResponseJSON(
@@ -266,6 +267,7 @@ func TestFindRecentlyMergedPRsCutsTheWindowClientSide(t *testing.T) {
 
 	prs, err := testClient.FindRecentlyMergedPRs(
 		context.Background(), testRepositories[:1], noTestFilters, testMergedSince, nil,
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -295,6 +297,7 @@ func TestFindRecentlyMergedPRsKeepsTheNewestUpToTheCap(t *testing.T) {
 
 	prs, err := testClient.FindRecentlyMergedPRs(
 		context.Background(), testRepositories[:1], noTestFilters, testMergedSince, nil,
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -362,6 +365,7 @@ func TestFindRecentlyMergedPRsAppliesFilters(t *testing.T) {
 				func(models.Repository) config.Filters { return tt.filters },
 				testMergedSince,
 				nil,
+				PRFetchOptions{},
 			)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
@@ -416,6 +420,7 @@ func TestFindRecentlyMergedPRsCarriesReviewersAndKeepsASnoozedPR(t *testing.T) {
 
 	prs, err := testClient.FindRecentlyMergedPRs(
 		context.Background(), testRepositories[:1], noTestFilters, testMergedSince, nil,
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -438,7 +443,7 @@ func TestFindRecentlyMergedPRsCarriesReviewersAndKeepsASnoozedPR(t *testing.T) {
 // A reviewer query must not take down a canvas-enabled run.
 func TestFindRecentlyMergedPRsDegradesWhenEnrichmentFails(t *testing.T) {
 	retryPolicy, _ := retryhelpers.SkipAndRecordWaits()
-	logOutput := captureLogOutput(t)
+	logOutput := loghelpers.CaptureLog(t)
 
 	testClient, _ := mergedFetchClient(
 		searchResponseJSON(
@@ -453,6 +458,7 @@ func TestFindRecentlyMergedPRsDegradesWhenEnrichmentFails(t *testing.T) {
 
 	prs, err := testClient.FindRecentlyMergedPRs(
 		context.Background(), testRepositories[:1], noTestFilters, testMergedSince, nil,
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -482,7 +488,7 @@ func cachedMergedPR(number int, title string) PR {
 
 // The live check reads the log for an enrichment, so not even its log line may appear.
 func TestFindRecentlyMergedPRsSendsNoEnrichmentWhenEveryResultIsCached(t *testing.T) {
-	logOutput := captureLogOutput(t)
+	logOutput := loghelpers.CaptureLog(t)
 	testClient, enrich := mergedFetchClient(
 		searchResponseJSON(
 			map[string]int{"s0": 2},
@@ -495,6 +501,7 @@ func TestFindRecentlyMergedPRsSendsNoEnrichmentWhenEveryResultIsCached(t *testin
 	prs, err := testClient.FindRecentlyMergedPRs(
 		context.Background(), testRepositories[:1], noTestFilters, testMergedSince,
 		[]PR{cachedMergedPR(1, "Cached PR 1"), cachedMergedPR(2, "Cached PR 2")},
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -525,6 +532,7 @@ func TestFindRecentlyMergedPRsMatchesTheCacheByRepositoryAndNumber(t *testing.T)
 	prs, err := testClient.FindRecentlyMergedPRs(
 		context.Background(), testRepositories[:1], noTestFilters, testMergedSince,
 		[]PR{otherRepositoryPR},
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -551,6 +559,7 @@ func TestFindRecentlyMergedPRsKeepsCachedPRsWhenEnrichingTheRestFails(t *testing
 
 	prs, err := testClient.FindRecentlyMergedPRs(
 		context.Background(), testRepositories[:1], noTestFilters, testMergedSince, []PR{cachedPR},
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

@@ -905,3 +905,116 @@ func TestPRWithReviewersCountsEachReviewersLatestOpinionatedReviewAsTheirApprova
 		})
 	}
 }
+
+// acme-ai opened the PR for alice, its assignee. bob reviews. The GitHub author is a User, so
+// the bot rule can't decide for acme-ai.
+func assignedPRNode(node pullRequestNode) PR {
+	node.AssignedActors = connection[*authorNode]{Nodes: []*authorNode{userAuthorNode("alice")}}
+	return prWithReviewersOfNode(userAuthorNode("acme-ai"), node)
+}
+
+func commentByAuthor(author *authorNode) commentNode {
+	return commentNode{Author: author, CreatedAt: time.Date(2026, 10, 6, 8, 0, 0, 0, time.UTC)}
+}
+
+func threadsWithLastCommentBy(login string) connection[reviewThreadNode] {
+	return connection[reviewThreadNode]{
+		Nodes: []reviewThreadNode{threadWithLastComment(false, userAuthorNode(login))},
+	}
+}
+
+func TestPRWithReviewersReadsThreadsAndCommentersAgainstTheAssigneesOrElseTheAuthor(t *testing.T) {
+	t.Run("an assignee's last comment hands the thread back to the reviewer", func(t *testing.T) {
+		pr := assignedPRNode(pullRequestNode{ReviewThreads: threadsWithLastCommentBy("alice")})
+		if pr.HasThreadWaitingForAuthor {
+			t.Errorf("HasThreadWaitingForAuthor = true, expected false")
+		}
+	})
+	t.Run("the GitHub author's last comment keeps the thread waiting for the assignee", func(t *testing.T) {
+		pr := assignedPRNode(pullRequestNode{ReviewThreads: threadsWithLastCommentBy("acme-ai")})
+		if !pr.HasThreadWaitingForAuthor {
+			t.Errorf("HasThreadWaitingForAuthor = false, expected true")
+		}
+	})
+	t.Run("a reviewer's last comment still waits for the assignee", func(t *testing.T) {
+		pr := assignedPRNode(pullRequestNode{ReviewThreads: threadsWithLastCommentBy("bob")})
+		if !pr.HasThreadWaitingForAuthor {
+			t.Errorf("HasThreadWaitingForAuthor = false, expected true")
+		}
+	})
+	t.Run("the GitHub author's comment makes them a commenter, the assignee's comment and comment review don't", func(t *testing.T) {
+		pr := assignedPRNode(pullRequestNode{
+			Reviews: connection[reviewNode]{Nodes: []reviewNode{
+				reviewSubmittedAtHour("COMMENTED", "alice", 8),
+				reviewSubmittedAtHour("COMMENTED", "bob", 10),
+			}},
+			Comments: connection[commentNode]{Nodes: []commentNode{
+				commentByAuthor(userAuthorNode("alice")), commentByAuthor(userAuthorNode("acme-ai")),
+			}},
+		})
+		expected := []Collaborator{{Login: "bob", Name: "bob"}, {Login: "acme-ai", Name: "acme-ai"}}
+		if !reflect.DeepEqual(pr.CommentedByUsers, expected) {
+			t.Errorf("CommentedByUsers = %+v, expected %+v", pr.CommentedByUsers, expected)
+		}
+	})
+	t.Run("without assignees, the GitHub author's comments make no commenter", func(t *testing.T) {
+		pr := prWithReviewersOfNode(userAuthorNode("acme-ai"), pullRequestNode{
+			Reviews:  connection[reviewNode]{Nodes: []reviewNode{reviewSubmittedAtHour("COMMENTED", "acme-ai", 8)}},
+			Comments: connection[commentNode]{Nodes: []commentNode{commentByAuthor(userAuthorNode("acme-ai"))}},
+		})
+		if len(pr.CommentedByUsers) != 0 {
+			t.Errorf("CommentedByUsers = %+v, expected none", pr.CommentedByUsers)
+		}
+	})
+}
+
+// The GitHub author's review is left out: an assignee reviewing an automation's PR is a real review.
+func TestPRWithReviewersCountsAnAssigneesReviewAsTheFirstReview(t *testing.T) {
+	pr := assignedPRNode(pullRequestNode{Reviews: connection[reviewNode]{Nodes: []reviewNode{
+		reviewSubmittedAtHour("COMMENTED", "acme-ai", 7),
+		reviewSubmittedAtHour("COMMENTED", "alice", 8),
+		reviewSubmittedAtHour("COMMENTED", "bob", 10),
+	}}})
+
+	expected := time.Date(2026, 10, 6, 8, 0, 0, 0, time.UTC)
+	if pr.FirstReviewAt == nil || !pr.FirstReviewAt.Equal(expected) {
+		t.Errorf("FirstReviewAt = %v, expected alice's review at %v", pr.FirstReviewAt, expected)
+	}
+}
+
+// GitHub counts an assignee's approval and changes request like anyone's, so these follow the
+// GitHub author alone.
+func TestPRWithReviewersKeepsApprovalsAndChangesRequestsOnTheGitHubAuthor(t *testing.T) {
+	t.Run("an assignee's approval approves", func(t *testing.T) {
+		pr := assignedPRNode(pullRequestNode{
+			LatestOpinionatedReviews: connection[latestOpinionatedReviewNode]{
+				Nodes: []latestOpinionatedReviewNode{latestOpinionatedReviewOf("APPROVED", "alice")},
+			},
+		})
+		expected := []Collaborator{{Login: "alice", Name: "alice"}}
+		if !reflect.DeepEqual(pr.ApprovedByUsers, expected) {
+			t.Errorf("ApprovedByUsers = %+v, expected %+v", pr.ApprovedByUsers, expected)
+		}
+	})
+	t.Run("an assignee's dismissed approval makes them a stale approver", func(t *testing.T) {
+		pr := assignedPRNode(pullRequestNode{
+			ReviewDismissals: connection[reviewDismissedEventNode]{
+				Nodes: []reviewDismissedEventNode{dismissalOf("APPROVED", "alice")},
+			},
+		})
+		expected := []Collaborator{{Login: "alice", Name: "alice"}}
+		if !reflect.DeepEqual(pr.StaleApprovedByUsers, expected) {
+			t.Errorf("StaleApprovedByUsers = %+v, expected %+v", pr.StaleApprovedByUsers, expected)
+		}
+	})
+	t.Run("an assignee's changes request is outstanding", func(t *testing.T) {
+		pr := assignedPRNode(pullRequestNode{
+			LatestOpinionatedReviews: connection[latestOpinionatedReviewNode]{
+				Nodes: []latestOpinionatedReviewNode{latestOpinionatedReviewOf("CHANGES_REQUESTED", "alice")},
+			},
+		})
+		if !pr.HasOutstandingChangesRequest {
+			t.Errorf("HasOutstandingChangesRequest = false, expected true")
+		}
+	})
+}

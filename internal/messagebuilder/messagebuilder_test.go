@@ -42,10 +42,10 @@ func testPR(options testPROptions) prview.PR {
 			},
 			RequiredChecksStatus: requiredChecks,
 		},
-		Author: prview.Collaborator{
+		ShownAuthors: []prview.Collaborator{{
 			Collaborator: &githubclient.Collaborator{Login: "testuser", Name: "Test User"},
 			SlackUserID:  options.slackUserID,
-		},
+		}},
 		Approvers: approvers(options.approvers),
 		IsOldPR:   options.isOldPR,
 	}

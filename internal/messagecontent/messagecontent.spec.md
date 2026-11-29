@@ -17,7 +17,7 @@ Structures PR views into the sections a reminder message shows, and words its su
 - A tracked PR is recognised by its `models.PullRequestRef`, from `prview.PR.GetPullRequestRef()` rather than through `state`
 - Closed-but-not-merged `trackedPRs` reach no section
 - Each section is a `prview.PRSection`. It is bucketed by repository when configured, through `prview.GroupPRsByRepositoriesInGivenOrder`, so each section's repositories are ordered by its own PR order. When grouped by repository, the leading repository of `WaitingForReview` is the one holding the oldest PR in that section with stale approvers. With no such PR, it is the one holding the section's oldest PR
-- Each flat section, or each repository group, turns its PRs into rows through `prview.RowsCollapsingPRsFromAuthors` with `CollapsePRsFromAuthors`, so collapsing runs after every sort, cap and bucket. When grouped, the 2 PR threshold counts within one repository
+- Each flat section, or each repository group, turns its PRs into rows through `prview.RowsCollapsingPRsFromAuthors` with `CollapsePRsFromAuthors`, so collapsing runs after every sort, cap and bucket. When grouped, the 2 PR threshold counts within one repository. PRs shown under their assignees don't count: see [prview.spec.md § Behaviour](../prview/prview.spec.md#behaviour)
 - `SummaryText`, the text Slack shows in notifications, counts the open PRs per next action, e.g. `"2 PRs to review, 1 waiting for author, 1 to merge, 1 in merge queue 👀"`. It is never empty
   - Parts in the order review, author, merge, merge queue. A zero count is left out
   - Only the first part names the noun, `PR` or `PRs` by that part's own count: `"1 PR waiting for author, 3 to merge 👀"`, `"1 PR in merge queue 👀"`

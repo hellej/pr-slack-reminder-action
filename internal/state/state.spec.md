@@ -39,6 +39,7 @@ Persists and reloads the tracked PRs, Slack message reference, last written mess
 - `MergedPRCache` (JSON key `mergedPRCache`) was added the same way. An artifact saved before it decodes no cache, and an empty cache saves no key
 - `ShownMergeStats` (JSON key `shownMergeStats`) was added the same way. An artifact saved before it decodes no stats, and nil stats save no key
 - `RecentMergeStats` (JSON key `recentMergeStats`) was added the same way. An artifact saved before it decodes no entries, and an empty slice saves no key
+- A merged PR cache entry's `Assignees` key was added the same way, and only an entry with assignees has it: see [githubclient.spec.md § Behaviour](../apiclients/githubclient/githubclient.spec.md#behaviour). A cache saved before it, or with `show-assignees-as-authors` off, has no such key, so an update run shows those merged rows under the GitHub author until the next post re-enriches them
 - `PRsWithFailingRequiredChecks` (JSON key `prsWithFailingRequiredChecks`) was added the same way. An artifact saved before the field existed decodes no set, so the first run after an upgrade remembers no failing PR, and an empty set saves no key
 - An update run rewrites only `LastWrittenMessage`, the canvas hash, the tracked PRs, the merged PR cache and `PRsWithFailingRequiredChecks`. `MessageRef`, `MessagePostedAt`, `ShownMergeStats` and `RecentMergeStats` stay the post run's
 - `Save()` indents the stored blocks with the rest of the file, so they load back with the same JSON but not the same bytes as sent

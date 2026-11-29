@@ -127,7 +127,7 @@ func TestPRReadyForReviewAt(t *testing.T) {
 func TestDeriveStaleApproversAndCommenters(t *testing.T) {
 	tests := []struct {
 		name                    string
-		authorLogin             string
+		author                  Collaborator
 		approvers               []Collaborator
 		dismissedApprovers      []Collaborator
 		reviewAuthors           []Collaborator
@@ -137,7 +137,7 @@ func TestDeriveStaleApproversAndCommenters(t *testing.T) {
 	}{
 		{
 			name:               "commenters ordered by reviews and timeline",
-			authorLogin:        "author",
+			author:             Collaborator{Login: "author"},
 			approvers:          []Collaborator{{Login: "approver"}},
 			reviewAuthors:      []Collaborator{{Login: "approver"}, {Login: "reviewer"}},
 			timelineCommenters: []Collaborator{{Login: "timeline-commenter"}},
@@ -148,7 +148,7 @@ func TestDeriveStaleApproversAndCommenters(t *testing.T) {
 		},
 		{
 			name:               "duplicate logins appear once",
-			authorLogin:        "author",
+			author:             Collaborator{Login: "author"},
 			approvers:          []Collaborator{{Login: "approver"}},
 			reviewAuthors:      []Collaborator{{Login: "approver"}, {Login: "reviewer"}},
 			timelineCommenters: []Collaborator{{Login: "reviewer"}, {Login: "timeline-commenter"}},
@@ -159,8 +159,8 @@ func TestDeriveStaleApproversAndCommenters(t *testing.T) {
 		},
 		{
 			// A dismissed review is still a submitted review, so its author is a review author too.
-			name:        "stale approvers deduped and left out of the commenters",
-			authorLogin: "author",
+			name:   "stale approvers deduped and left out of the commenters",
+			author: Collaborator{Login: "author"},
 			dismissedApprovers: []Collaborator{
 				{Login: "stale-approver"}, {Login: "second-stale-approver"}, {Login: "stale-approver"},
 			},
@@ -173,7 +173,7 @@ func TestDeriveStaleApproversAndCommenters(t *testing.T) {
 		},
 		{
 			name:                    "a stale approver who approved again is left out of the stale approvers",
-			authorLogin:             "author",
+			author:                  Collaborator{Login: "author"},
 			approvers:               []Collaborator{{Login: "re-approver"}},
 			dismissedApprovers:      []Collaborator{{Login: "re-approver"}, {Login: "stale-approver"}},
 			reviewAuthors:           []Collaborator{{Login: "re-approver"}, {Login: "stale-approver"}},
@@ -181,7 +181,7 @@ func TestDeriveStaleApproversAndCommenters(t *testing.T) {
 		},
 		{
 			name:                    "the PR author is never a stale approver",
-			authorLogin:             "author",
+			author:                  Collaborator{Login: "author"},
 			dismissedApprovers:      []Collaborator{{Login: "author"}, {Login: "stale-approver"}},
 			expectedStaleApprovedBy: []Collaborator{{Login: "stale-approver"}},
 		},
@@ -190,7 +190,7 @@ func TestDeriveStaleApproversAndCommenters(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			staleApprovedBy, commentedBy := deriveStaleApproversAndCommenters(
-				tt.authorLogin, tt.approvers, tt.dismissedApprovers, tt.reviewAuthors, tt.timelineCommenters,
+				tt.author, []Collaborator{tt.author}, tt.approvers, tt.dismissedApprovers, tt.reviewAuthors, tt.timelineCommenters,
 			)
 			if !reflect.DeepEqual(staleApprovedBy, tt.expectedStaleApprovedBy) {
 				t.Errorf("staleApprovedBy = %+v, expected %+v", staleApprovedBy, tt.expectedStaleApprovedBy)
