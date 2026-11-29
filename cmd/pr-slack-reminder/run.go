@@ -497,9 +497,7 @@ func findPRsMergedSince(
 ) ([]githubclient.PR, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), prFetchTimeout)
 	defer cancel()
-	return githubClient.FindPRsMergedSince(
-		ctx, cfg.Repositories, cfg.GetFiltersForRepository, mergedSince, toPrFetchOptions(cfg),
-	)
+	return githubClient.FindPRsMergedSince(ctx, cfg.Repositories, cfg.GetFiltersForRepository, mergedSince)
 }
 
 // Returns a handler function that saves the sent Slack message blocks as a JSON file.

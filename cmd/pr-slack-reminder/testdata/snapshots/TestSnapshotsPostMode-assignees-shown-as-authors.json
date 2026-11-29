@@ -190,6 +190,16 @@
               },
               {
                 "type": "text",
+                "text": " / 💬 ",
+                "style": {}
+              },
+              {
+                "type": "text",
+                "text": "Acme AI",
+                "style": {}
+              },
+              {
+                "type": "text",
                 "text": ")",
                 "style": {}
               }

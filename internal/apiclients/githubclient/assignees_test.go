@@ -103,16 +103,6 @@ var assigneesFetchPaths = []assigneesFetchPath{
 		},
 	},
 	{
-		name:   "FindPRsMergedSince",
-		merged: true,
-		fetch: func(client githubclient.Client, fetchOptions githubclient.PRFetchOptions) ([]githubclient.PR, error) {
-			return client.FindPRsMergedSince(
-				context.Background(), []models.Repository{assigneesTestRepository}, noFilters,
-				time.Now().Add(-time.Hour), fetchOptions,
-			)
-		},
-	},
-	{
 		name: "GetPRs",
 		fetch: func(client githubclient.Client, fetchOptions githubclient.PRFetchOptions) ([]githubclient.PR, error) {
 			return client.GetPRs(
@@ -192,6 +182,30 @@ func TestOnlyPullRequestQueriesSelectAssignedActorsAndOnlyWhenReadingAssignees(t
 				}
 			})
 		}
+	}
+}
+
+// Its PRs feed the merge stats alone, which read nothing assignees change.
+func TestFindPRsMergedSinceNeverSelectsAssignedActors(t *testing.T) {
+	client, transport := newAssigneesTestClient(assigneesTestOptions(true))
+
+	prs, err := client.FindPRsMergedSince(
+		context.Background(), []models.Repository{assigneesTestRepository}, noFilters, time.Now().Add(-time.Hour),
+	)
+
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(prs) != 1 || prs[0].Assignees != nil {
+		t.Errorf("expected one PR without assignees, got %+v", prs)
+	}
+	for _, query := range transport.queries {
+		if strings.Contains(query, "assignedActors") {
+			t.Errorf("query selects assignedActors, expected not:\n%s", query)
+		}
+	}
+	if len(transport.queries) < 2 {
+		t.Errorf("expected the search and the enrichment queries, got %d queries", len(transport.queries))
 	}
 }
 

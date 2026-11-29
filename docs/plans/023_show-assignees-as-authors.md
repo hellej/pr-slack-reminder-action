@@ -8,8 +8,9 @@ status: draft
 - Problem: some AI automations open PRs under one named GitHub account, while someone else triggered the run and owns the PR. Rows then name and mention the automation account, and a PR waiting for its author waits on an account nobody reads
 - Goal: a new opt-in input, `show-assignees-as-authors`, default `false`. When on, a PR's human assignees stand in for its author:
   - Rows in the message and on the canvas name them, and the message mentions them
-  - A reply by an assignee hands a review thread back to the reviewer, as the GitHub author's reply does
-  - An assignee's own comments and reviews don't make them a commenter, and don't start the PR's time to first review
+  - A reply by an assignee hands a review thread back to the reviewer. The GitHub author's reply no longer does on a PR with assignees: the thread waits for the PR's assignees
+  - An assignee's own comments and reviews don't make them a commenter. The GitHub author's do, on a PR with assignees
+  - Time to first review is unchanged: it leaves out the GitHub author's reviews only, so an assignee's review counts as the first review
   - A PR with assignees never collapses: assigning a bot's PR makes it someone's, so it gets its own row under its assignees
 - Non-goals:
   - Approvals, "ready to merge", outstanding changes requests and stale approvers keep following the GitHub author. GitHub enforces approvals on the GitHub author only, so an assignee's approval counts on GitHub, and the rows must agree with GitHub
@@ -37,8 +38,8 @@ status: draft
 
 - `assignedActors(first: 10)`, nodes `__typename` and `... on User { login name }`. Not `assignees`: `assignedActors` types each node, so the client keeps `User` nodes by `__typename`
 - `assignedActors` has type `AssigneeConnection!`, whose nodes are `union Assignee = Bot | Mannequin | Organization | User`. The field is not deprecated and not in preview ([public schema](https://docs.github.com/public/fpt/schema.docs.graphql))
-- `assignedActors` returned assignee `hellej` for private `hellej/pr-slack-reminder-test-repo-1` PR #69, queried with the repository owner's OAuth token. `rateLimit.cost` was 1 for a query of that one PR. Under the E2E App token, the Build E2E run of PR #128 read it too, with no field error, at 1 to 2 more points per enrichment request. See [third-party-facts.md § `assignedActors` reads a private repository's assignees under the E2E GitHub App token, at 1 to 2 more points per enrichment request](../third-party-facts.md#assignedactors-reads-a-private-repositorys-assignees-under-the-e2e-github-app-token-at-1-to-2-more-points-per-enrichment-request-2026-11-28)
-- With the input on, the enrichment query and `GetPRs`' query select `assignedActors`. The open-PR listing query and the merged search query don't: see [§ Select assignees on the 25 PR batches](#select-assignees-on-the-25-pr-batches)
+- `assignedActors` returned assignee `hellej` for private `hellej/pr-slack-reminder-test-repo-1` PR #69, queried with the repository owner's OAuth token. `rateLimit.cost` was 1 for a query of that one PR. Under the E2E App token, the Build E2E run of PR #128 read it too, with no field error, at about 1 more point on the open-PR enrichment. See [third-party-facts.md § `assignedActors` reads a private repository's assignees under the E2E GitHub App token, at about 1 more point on the open-PR enrichment](../third-party-facts.md#assignedactors-reads-a-private-repositorys-assignees-under-the-e2e-github-app-token-at-about-1-more-point-on-the-open-pr-enrichment-2026-11-28)
+- With the input on, the enrichment query of the open and recently merged PRs and `GetPRs`' query select `assignedActors`. The merge stats' enrichment doesn't: the merge stats read nothing assignees change. The open-PR listing query and the merged search query don't: see [§ Select assignees on the 25 PR batches](#select-assignees-on-the-25-pr-batches)
 - Cost by the formula: 25 requests per 25 PR batch, 0.25 points ([rate and node limits](https://docs.github.com/en/graphql/overview/rate-limits-and-node-limits-for-the-graphql-api)). The formula has disagreed with the logged cost before ([third-party-facts.md § The GraphQL cost formula overestimated a search, but matches the enrichment query's logged cost of about 1 per PR: read `rateLimit.cost`](../third-party-facts.md#the-graphql-cost-formula-overestimated-a-search-but-matches-the-enrichment-querys-logged-cost-of-about-1-per-pr-read-ratelimitcost-2026-10-03)), so the pull request description states the measured difference
 - `pull-requests: read` should cover `assignedActors` on `GITHUB_TOKEN`. No GitHub page names a GraphQL field's permission ([third-party-facts.md § No GitHub page documents the token permission for any GraphQL field](../third-party-facts.md#no-github-page-documents-the-token-permission-for-any-graphql-field-2026-09-12)), but REST's [Get a pull request](https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request) returns `assignees`, and no page points to another permission
 - The field is non-null, so by GraphQL's null propagation an error on it would null the whole `pullRequest` node. [Step 1](#1-read-assignees-behind-the-input-checkpoint)'s E2E run checks it under the App token
@@ -73,7 +74,7 @@ PR #12 is opened by `acme-ai` and assigned to `alice` (mapped to a Slack user, n
 ## Summary
 
 1. (checkpoint) Read assignees behind the new input, prove the field live, and document the input
-2. Treat the assignees as the author in thread turns, commenters and time to first review
+2. Treat the assignees as the author in thread turns and commenters
 3. Show the shown authors on message and canvas rows, and keep PRs with assignees out of collapsed rows
 
 ## Steps
@@ -81,7 +82,7 @@ PR #12 is opened by `acme-ai` and assigned to `alice` (mapped to a Slack user, n
 ### 1. Read assignees behind the input (checkpoint)
 
 - `internal/config`: parse `show-assignees-as-authors` into the config. `action.yml` gains the input, and the README inputs table gains a row. The row says what it does and that an assignee's own approval still counts. ~1 const, 1 field. `config.spec.md` names the input and its default
-- `internal/apiclients/githubclient`: with the input on, the enrichment query and `GetPRs`' query select `assignedActors` as in [§ GitHub API](#github-api), and `PR.Assignees` gets the `User` nodes. `FindOpenPRs`, `FindRecentlyMergedPRs` and `FindPRsMergedSince` fill it through their enrichment, `GetPRs` through its own query. The input reaches the client per call, as `PRFetchOptions.IsReadingAssignees` on all four PR fetches, beside `FindOpenPRs`' `IncludeDrafts`
+- `internal/apiclients/githubclient`: with the input on, the enrichment query and `GetPRs`' query select `assignedActors` as in [§ GitHub API](#github-api), and `PR.Assignees` gets the `User` nodes. `FindOpenPRs` and `FindRecentlyMergedPRs` fill it through their enrichment, `GetPRs` through its own query. The input reaches the client per call, as `PRFetchOptions.IsReadingAssignees` on those three fetches, beside `FindOpenPRs`' `IncludeDrafts`. `FindPRsMergedSince` takes no options and never selects `assignedActors`
   - A null node is skipped
   - With the input on, the enrichment and `GetPRs` log one line per PR with its assignees' logins
 - `.github/actions/e2e-tests/`: set `show-assignees-as-authors: true` on "Multi-repository run with merge stats", which lists the private test repositories and has the Slack mapping
@@ -92,15 +93,14 @@ PR #12 is opened by `acme-ai` and assigned to `alice` (mapped to a Slack user, n
   - `make check-style` and `go run .github/scripts/check_inputs.go` pass
 - If the Build E2E log shows a `FORBIDDEN` error or no assignee on PR #69, stop and report: the needed permission is the user's call
 
-### 2. Assignees as the author in thread turns, commenters and time to first review
+### 2. Assignees as the author in thread turns and commenters
 
-- `internal/apiclients/githubclient`, ~3 comparisons in `prWithReviewers`' helpers. The comparisons read the GitHub author and the assignees, so the input doesn't reach the helpers:
-  - `HasThreadWaitingForAuthor`: a thread whose last commenter is the GitHub author or an assignee is not waiting
-  - `CommentedByUsers` leaves out the GitHub author and the assignees
-  - `FirstReviewAt` leaves out the reviews by the GitHub author and the assignees. The merge stats' median time to first review follows
-- Unchanged: `ApprovedByUsers`, `StaleApprovedByUsers` and `HasOutstandingChangesRequest` compare against the GitHub author only
-- Tests pin: an assignee's reply hands a thread back, the GitHub author's reply still does, an assignee's comment review leaves no commenter and no first review, and an assignee's approval still approves. An assignee's dismissed approval still makes a stale approver, and their changes request still counts as outstanding
-- `githubclient.spec.md`: the three rules, plus an oddity: any PR left without reviewer info has no assignees, so it shows, and can collapse, under the GitHub author
+- `internal/apiclients/githubclient`, 2 comparisons in `prWithReviewers`' helpers. They read the PR's assignees, else its GitHub author: its shown authors, as [§ Concepts](#concepts) defines them. `Assignees` is empty with the input off, so the input doesn't reach the helpers:
+  - `HasThreadWaitingForAuthor`: a thread whose last commenter is one of the shown authors is not waiting. On a PR with assignees, the GitHub author's reply keeps it waiting
+  - `CommentedByUsers` leaves out the shown authors. On a PR with assignees, the GitHub author who commented is a commenter
+- Unchanged: `FirstReviewAt` leaves out the GitHub author's reviews only. `ApprovedByUsers`, `StaleApprovedByUsers` and `HasOutstandingChangesRequest` compare against the GitHub author only
+- Tests pin: an assignee's reply hands a thread back, the GitHub author's reply keeps it waiting when the PR has assignees and hands it back when it has none, the GitHub author's comments make them a commenter when the PR has assignees and an assignee's don't, an assignee's review counts as the first review and the GitHub author's doesn't, and an assignee's approval still approves. An assignee's dismissed approval still makes a stale approver, and their changes request still counts as outstanding
+- `githubclient.spec.md`: the two rules, plus two oddities: any PR left without reviewer info has no assignees, so it shows, and can collapse, under the GitHub author. A merged PR cache entry keeps the commenters it was saved with until the next post
 
 ### 3. Shown authors on rows
 
@@ -116,8 +116,8 @@ PR #12 is opened by `acme-ai` and assigned to `alice` (mapped to a Slack user, n
 
 ### Positive
 
-- An AI-opened PR pings its owner, and it leaves "waiting for author" when the owner replies
-- Time to first review no longer counts the owner's own review as the first one
+- An AI-opened PR pings its assignees, and it leaves "waiting for author" when an assignee replies
+- On an AI-opened PR with assignees, the automation account's reply no longer ends a thread's wait for the assignees, and its own comments show under 💬
 - A Dependabot PR someone took on leaves the bot row and names that person
 
 ### Negative
@@ -126,10 +126,10 @@ PR #12 is opened by `acme-ai` and assigned to `alice` (mapped to a Slack user, n
 
 ### Caveats
 
-- An owner can approve their own AI-opened PR, and the row shows it as approved, as GitHub does
-- A team that assigns reviewers through assignees gets those reviewers named as authors. They also drop out of 💬, their reviews don't start time to first review, and their own thread comment ends that thread's wait for the author. The input is off by default
+- An assignee can approve their own AI-opened PR, and the row shows it as approved, as GitHub does
+- A team that assigns reviewers through assignees gets those reviewers named as authors. They also drop out of 💬, and their own thread comment ends that thread's wait for the author, while the PR's opener stays under 💬, and the opener's reply no longer ends that wait. The input is off by default
 - A PR with several assignees mentions each one in the message
-- `update` keeps the merged rows it cached before the input was turned on under the GitHub author, with their old commenters, until the next `post`
+- `update` keeps the commenters of the merged rows it cached before the input changed until the next `post`. Rows cached before the input was turned on also stay under the GitHub author
 - A PR whose author is mapped but whose assignees aren't gets no mention
 
 ### Neutral

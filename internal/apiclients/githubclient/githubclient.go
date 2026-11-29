@@ -41,7 +41,6 @@ type Client interface {
 		repositories []models.Repository,
 		getFiltersForRepository func(repo models.Repository) config.Filters,
 		mergedSince time.Time,
-		fetchOptions PRFetchOptions,
 	) ([]PR, error)
 	GetPRs(
 		ctx context.Context,
@@ -229,7 +228,6 @@ func (c *client) FindPRsMergedSince(
 	repositories []models.Repository,
 	getFiltersForRepository func(repo models.Repository) config.Filters,
 	mergedSince time.Time,
-	fetchOptions PRFetchOptions,
 ) ([]PR, error) {
 	log.Printf("Fetching every pull request merged since %s", mergedSince.Format(time.RFC3339))
 
@@ -241,7 +239,7 @@ func (c *client) FindPRsMergedSince(
 	if len(mergedPRs) == 0 {
 		return []PR{}, nil
 	}
-	return c.enrichPRsWithReviewInfo(ctx, mergedPRs, fetchOptions.IsReadingAssignees)
+	return c.enrichPRsWithReviewInfo(ctx, mergedPRs, false) // the merge stats read no field the assignees change
 }
 
 // The search cutoff is a day, so the exact window cut happens here. Search cannot order by merge

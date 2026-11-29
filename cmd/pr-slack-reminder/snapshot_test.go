@@ -369,7 +369,8 @@ func assigneeUser(login, name string) *github.User {
 
 // acme-ai opens PRs for alice (mapped) and bob (unmapped). #12 lists bob first, so an
 // implementation sorting the assignees fails. Of Dependabot's 3 PRs, #72 and #73 collapse and
-// #69, assigned to alice, keeps its own row. Alice approved her own merged #11.
+// #69, assigned to alice, keeps its own row. Alice approved her own merged #11. On #12, acme-ai's
+// comment makes it a commenter, and alice's makes her none.
 func assigneesShownAsAuthorsScenario() snapshotScenario {
 	alice, bob := assigneeUser("alice", "Alice Adams"), assigneeUser("bob", "Bob Brown")
 	byAcmeAI := func(number int, title string, options GetTestPROptions) *github.PullRequest {
@@ -412,6 +413,12 @@ func assigneesShownAsAuthorsScenario() snapshotScenario {
 		reviewsByPRNumber: map[int][]*github.PullRequestReview{
 			12: {mockgithubclient.NewReview("carol", "Carol Clark", "APPROVED")},
 			11: {mockgithubclient.NewReview("alice", "Alice Adams", "APPROVED")},
+		},
+		timelineCommentsByPRNumber: map[int][]*github.IssueComment{
+			12: {
+				mockgithubclient.NewTimelineComment("acme-ai", "Acme AI", "Retries added.", now.Add(-2*time.Hour)),
+				mockgithubclient.NewTimelineComment("alice", "Alice Adams", "Thanks, looks right.", now.Add(-time.Hour)),
+			},
 		},
 	}
 }

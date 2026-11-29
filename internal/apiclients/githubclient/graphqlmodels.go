@@ -205,12 +205,12 @@ func prWithReviewers(
 	timelineComments := utilities.Map(node.Comments.Nodes, timelineCommentFromNode)
 
 	assignees := utilities.Map(assignedUsers(node), collaboratorFromAuthorNode)
-	authorAndAssignees := slices.Concat([]Collaborator{pullRequest.Author}, assignees)
+	assigneesOrAuthor := assigneesOrAuthorOf(pullRequest.Author, assignees)
 
 	approvedByUsers := utilities.Map(approvingReviews, latestOpinionatedReviewAuthor)
 	staleApprovedByUsers, commentedByUsers := deriveStaleApproversAndCommenters(
 		pullRequest.Author,
-		authorAndAssignees,
+		assigneesOrAuthor,
 		approvedByUsers,
 		utilities.Map(dismissedApprovals, dismissedReviewAuthor),
 		utilities.Map(submittedReviews, reviewAuthor),
@@ -224,16 +224,23 @@ func prWithReviewers(
 		CommentedByUsers:          commentedByUsers,
 		StaleApprovedByUsers:      staleApprovedByUsers,
 		SnoozedUntil:              findActiveSnooze(timelineComments),
-		HasThreadWaitingForAuthor: hasThreadWaitingForAuthorOrAssignees(node.ReviewThreads.Nodes, authorAndAssignees),
+		HasThreadWaitingForAuthor: hasThreadWaitingForAssigneesOrAuthor(node.ReviewThreads.Nodes, assigneesOrAuthor),
 		Conflicting:               node.Mergeable == conflictingMergeableState,
 		IsInMergeQueue:            node.IsInMergeQueue,
 		HasOutstandingChangesRequest: hasOutstandingChangesRequest(
 			latestOpinionatedReviewsByOtherPeople, node.ReviewRequests.Nodes,
 		),
 		FirstReadyForReviewEventAt: firstReadyForReviewEventAt(node),
-		FirstReviewAt:              firstReviewAt(submittedReviews, authorAndAssignees),
+		FirstReviewAt:              firstReviewAt(submittedReviews, pullRequest.Author),
 		Assignees:                  assignees,
 	}
+}
+
+func assigneesOrAuthorOf(author Collaborator, assignees []Collaborator) []Collaborator {
+	if len(assignees) > 0 {
+		return assignees
+	}
+	return []Collaborator{author}
 }
 
 func assignedUsers(node pullRequestNode) []*authorNode {
@@ -243,9 +250,9 @@ func assignedUsers(node pullRequestNode) []*authorNode {
 }
 
 // The minimum, never the first node: reviews(last: 100) comes in an order GitHub doesn't document.
-func firstReviewAt(submittedReviews []reviewNode, authorAndAssignees []Collaborator) *time.Time {
+func firstReviewAt(submittedReviews []reviewNode, prAuthor Collaborator) *time.Time {
 	reviewsByOthers := utilities.Filter(submittedReviews, func(review reviewNode) bool {
-		return !hasLoginAmong(authorAndAssignees, reviewAuthor(review).Login)
+		return reviewAuthor(review).Login != prAuthor.Login
 	})
 	if len(reviewsByOthers) == 0 {
 		return nil
@@ -263,13 +270,13 @@ func firstReadyForReviewEventAt(node pullRequestNode) *time.Time {
 	return &node.ReadyForReviewEvents.Nodes[0].CreatedAt
 }
 
-func hasThreadWaitingForAuthorOrAssignees(threads []reviewThreadNode, authorAndAssignees []Collaborator) bool {
+func hasThreadWaitingForAssigneesOrAuthor(threads []reviewThreadNode, assigneesOrAuthor []Collaborator) bool {
 	return slices.ContainsFunc(threads, func(thread reviewThreadNode) bool {
-		return !thread.IsResolved && isWaitingForAuthorOrAssignees(thread, authorAndAssignees)
+		return !thread.IsResolved && isWaitingForAssigneesOrAuthor(thread, assigneesOrAuthor)
 	})
 }
 
-func isWaitingForAuthorOrAssignees(thread reviewThreadNode, authorAndAssignees []Collaborator) bool {
+func isWaitingForAssigneesOrAuthor(thread reviewThreadNode, assigneesOrAuthor []Collaborator) bool {
 	comments := thread.Comments.Nodes
 	if len(comments) == 0 {
 		return true
@@ -282,9 +289,9 @@ func isWaitingForAuthorOrAssignees(thread reviewThreadNode, authorAndAssignees [
 	if isBotAuthorNode(lastCommentAuthor) {
 		return false
 	}
-	// The author's and assignees' logins came through collaboratorFromAuthorNode as well, so both
-	// sides spell the same account the same way.
-	return !hasLoginAmong(authorAndAssignees, collaboratorFromAuthorNode(lastCommentAuthor).Login)
+	// These logins came through collaboratorFromAuthorNode as well, so both sides spell the same
+	// account the same way.
+	return !hasLoginAmong(assigneesOrAuthor, collaboratorFromAuthorNode(lastCommentAuthor).Login)
 }
 
 // Compares logins: the selection reads a name off a review's author, not off a requested reviewer.

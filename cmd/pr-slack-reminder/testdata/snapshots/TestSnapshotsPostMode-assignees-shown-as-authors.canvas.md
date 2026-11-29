@@ -6,7 +6,7 @@
 
 ## ✅ Ready to merge
 
-- **[Add retries to the fetch](https://github.com/test-org/test-repo/pull/12)** _3 hours ago_ by Bob Brown, Alice Adams (✅ Carol Clark)
+- **[Add retries to the fetch](https://github.com/test-org/test-repo/pull/12)** _3 hours ago_ by Bob Brown, Alice Adams (✅ Carol Clark / 💬 Acme AI)
 
 ## 🚀 Merged
 
