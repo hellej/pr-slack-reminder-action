@@ -2445,6 +2445,91 @@ func TestUpdateModeShowsACachedMergedPRUnderItsCachedAssigneesWithTheInputOn(t *
 	}
 }
 
+// Tracked PR 7 merged before the window, so only GetPRs fetches it.
+func TestUpdateModeShowsATrackedPRFetchedByRefUnderItsAssigneesWithTheInputOn(t *testing.T) {
+	overrides, _ := getFilePathOverrides(t)
+	overrides[config.InputRunMode] = config.RunModeUpdate
+	overrides[config.InputShowAssigneesAsAuthors] = "true"
+	testhelpers.SetTestEnvironment(t, testhelpers.GetDefaultConfigMinimal(), &overrides)
+	loadedState := getTestState(GetTestStateOptions{PRNumbers: []int{7}})
+	trackedPR := getTestPR(GetTestPROptions{
+		Number: 7, Title: "Merged nine days ago", AuthorLogin: "carol", AuthorName: "Carol",
+		State: "closed", Merged: true, MergedHoursAgo: 9 * 24,
+	})
+	trackedPR.Assignees = []*github.User{{Login: github.Ptr("alice"), Name: github.Ptr("Alice Adams")}}
+
+	mockSlackAPI := mockslackclient.GetMockSlackAPI(mockslackclient.MockSlackClientOptions{})
+	err := main.Run(
+		mockgithubclient.MakeMockGitHubClientGetter(mockgithubclient.MockGitHubClientOptions{
+			PRsByNumber:       map[int]*github.PullRequest{7: trackedPR},
+			MockPreviousState: &loadedState,
+		}),
+		mockslackclient.MakeSlackClientGetter(mockSlackAPI),
+		false,
+	)
+
+	if err != nil {
+		t.Fatalf("Expected Run to succeed, got error: %v", err)
+	}
+	updatedMessage := mockSlackAPI.UpdatedMessage.Blocks
+	if !updatedMessage.SomePRItemContainsText("Merged nine days ago") ||
+		!updatedMessage.SomePRItemContainsText("by Alice Adams") {
+		t.Errorf("Expected tracked PR 7 by Alice Adams, got items %v", updatedMessage.GetAllPRItemTexts())
+	}
+}
+
+// The merged PR's only review is its assignee's, which starts no time to first review once the
+// merge stats fetch reads the assignees.
+func TestPostModeMergeStatsLeaveTheAssigneesReviewOutWithTheInputOn(t *testing.T) {
+	tests := []struct {
+		name                           string
+		input                          *string
+		expectsMedianTimeToFirstReview bool
+	}{
+		{name: "input on", input: new("true"), expectsMedianTimeToFirstReview: false},
+		{name: "unset input", input: nil, expectsMedianTimeToFirstReview: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			overrides, _ := getFilePathOverrides(t)
+			overrides[config.InputShowMergedPRsInMessage] = false
+			if tt.input != nil {
+				overrides[config.InputShowAssigneesAsAuthors] = *tt.input
+			}
+			testhelpers.SetTestEnvironment(t, testhelpers.GetDefaultConfigMinimal(), &overrides)
+			mergedPR := mergedTestPR(2)
+			mergedPR.Assignees = []*github.User{{Login: github.Ptr("alice"), Name: github.Ptr("Alice Adams")}}
+
+			err := main.Run(
+				mockgithubclient.MakeMockGitHubClientGetter(mockgithubclient.MockGitHubClientOptions{
+					PRs:       []*github.PullRequest{getTestPR(GetTestPROptions{Number: 1, Title: "Open PR"})},
+					MergedPRs: []*github.PullRequest{mergedPR},
+					ReviewsByPRNumber: map[int][]*github.PullRequestReview{
+						2: {mockgithubclient.NewReview("alice", "Alice Adams", "COMMENTED")},
+					},
+				}),
+				mockslackclient.MakeSlackClientGetter(
+					mockslackclient.GetMockSlackAPI(mockslackclient.MockSlackClientOptions{}),
+				),
+				true,
+			)
+
+			if err != nil {
+				t.Fatalf("Expected Run to succeed, got error: %v", err)
+			}
+			shownMergeStats := loadSavedState(t, overrides[config.EnvStateFilePath].(string)).ShownMergeStats
+			if shownMergeStats == nil {
+				t.Fatal("Expected merge stats saved")
+			}
+			if (shownMergeStats.MedianTimeToFirstReview != nil) != tt.expectsMedianTimeToFirstReview {
+				t.Errorf("MedianTimeToFirstReview = %v, expected one: %v",
+					shownMergeStats.MedianTimeToFirstReview, tt.expectsMedianTimeToFirstReview)
+			}
+		})
+	}
+}
+
 // PR 3 and 4 are merged inside the window. PR 6 is tracked and closed without merging, PR 7
 // tracked and merged before the window, PR 8 tracked and still open.
 func TestUpdateModeCachesOnlyMergedPRsWithCompleteReviewerInfo(t *testing.T) {

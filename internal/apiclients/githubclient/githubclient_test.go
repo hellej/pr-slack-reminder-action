@@ -51,7 +51,6 @@ func newTestClient(opts mockgithubclient.MockGitHubClientOptions) githubclient.C
 		&mockActionsService{},
 		mockgithubclient.NewGraphQLTransport(opts),
 		retry.DefaultPolicy(),
-		false,
 	)
 }
 
@@ -60,7 +59,7 @@ func noFilters(models.Repository) config.Filters {
 }
 
 func TestGetAuthenticatedClient(t *testing.T) {
-	client := githubclient.GetAuthenticatedClient("test-token", "another-token", false)
+	client := githubclient.GetAuthenticatedClient("test-token", "another-token")
 	if client == nil {
 		t.Fatal("Expected non-nil client, got nil")
 	}
@@ -671,7 +670,7 @@ func TestGetPRsMapsStateAndMerged(t *testing.T) {
 			references := []models.PullRequestRef{
 				{Repository: models.Repository{Owner: "testowner", Name: "testrepo"}, Number: 7},
 			}
-			prs, err := client.GetPRs(context.Background(), references, noFilters)
+			prs, err := client.GetPRs(context.Background(), references, noFilters, githubclient.PRFetchOptions{})
 
 			if err != nil {
 				t.Fatalf("GetPRs() returned error: %v", err)
@@ -705,7 +704,7 @@ func TestGetPRsFailsWhenPRIsNotFound(t *testing.T) {
 	references := []models.PullRequestRef{
 		{Repository: models.Repository{Owner: "test-org", Name: "test-repo"}, Number: 404},
 	}
-	_, err := client.GetPRs(context.Background(), references, noFilters)
+	_, err := client.GetPRs(context.Background(), references, noFilters, githubclient.PRFetchOptions{})
 
 	expectedMessage := "PR test-org/test-repo/404 not found - check the path and permissions"
 	if err == nil {
@@ -925,7 +924,7 @@ func openAndReferencedPRFetches(
 		{
 			name: "GetPRs",
 			fetch: func() ([]githubclient.PR, error) {
-				return client.GetPRs(context.Background(), references, noFilters)
+				return client.GetPRs(context.Background(), references, noFilters, githubclient.PRFetchOptions{})
 			},
 		},
 	}
@@ -1149,7 +1148,7 @@ func TestGetPRsReadsNoPRAsInAMergeQueue(t *testing.T) {
 		{Repository: models.Repository{Owner: "o", Name: "repo"}, Number: 7},
 	}
 
-	prs, err := client.GetPRs(context.Background(), references, noFilters)
+	prs, err := client.GetPRs(context.Background(), references, noFilters, githubclient.PRFetchOptions{})
 
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

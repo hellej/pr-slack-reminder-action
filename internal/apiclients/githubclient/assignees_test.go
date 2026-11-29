@@ -42,12 +42,10 @@ func (t *queryRecordingTransport) Post(ctx context.Context, body []byte) (int, j
 }
 
 func newAssigneesTestClient(
-	opts mockgithubclient.MockGitHubClientOptions, isReadingAssignees bool,
+	opts mockgithubclient.MockGitHubClientOptions,
 ) (githubclient.Client, *queryRecordingTransport) {
 	transport := &queryRecordingTransport{GraphQLTransport: mockgithubclient.NewGraphQLTransport(opts)}
-	client := githubclient.NewClient(
-		&mockHTTPClient{}, &mockActionsService{}, transport, retry.DefaultPolicy(), isReadingAssignees,
-	)
+	client := githubclient.NewClient(&mockHTTPClient{}, &mockActionsService{}, transport, retry.DefaultPolicy())
 	return client, transport
 }
 
@@ -79,15 +77,14 @@ func assignedPRFixture(merged bool) *github.PullRequest {
 type assigneesFetchPath struct {
 	name   string
 	merged bool
-	fetch  func(client githubclient.Client) ([]githubclient.PR, error)
+	fetch  func(client githubclient.Client, fetchOptions githubclient.PRFetchOptions) ([]githubclient.PR, error)
 }
 
 var findOpenPRsFetchPath = assigneesFetchPath{
 	name: "FindOpenPRs",
-	fetch: func(client githubclient.Client) ([]githubclient.PR, error) {
+	fetch: func(client githubclient.Client, fetchOptions githubclient.PRFetchOptions) ([]githubclient.PR, error) {
 		result, err := client.FindOpenPRs(
-			context.Background(), []models.Repository{assigneesTestRepository}, noFilters,
-			githubclient.PRFetchOptions{},
+			context.Background(), []models.Repository{assigneesTestRepository}, noFilters, fetchOptions,
 		)
 		return result.PRs, err
 	},
@@ -98,30 +95,31 @@ var assigneesFetchPaths = []assigneesFetchPath{
 	{
 		name:   "FindRecentlyMergedPRs",
 		merged: true,
-		fetch: func(client githubclient.Client) ([]githubclient.PR, error) {
+		fetch: func(client githubclient.Client, fetchOptions githubclient.PRFetchOptions) ([]githubclient.PR, error) {
 			return client.FindRecentlyMergedPRs(
 				context.Background(), []models.Repository{assigneesTestRepository}, noFilters,
-				time.Now().Add(-time.Hour), nil,
+				time.Now().Add(-time.Hour), nil, fetchOptions,
 			)
 		},
 	},
 	{
 		name:   "FindPRsMergedSince",
 		merged: true,
-		fetch: func(client githubclient.Client) ([]githubclient.PR, error) {
+		fetch: func(client githubclient.Client, fetchOptions githubclient.PRFetchOptions) ([]githubclient.PR, error) {
 			return client.FindPRsMergedSince(
 				context.Background(), []models.Repository{assigneesTestRepository}, noFilters,
-				time.Now().Add(-time.Hour),
+				time.Now().Add(-time.Hour), fetchOptions,
 			)
 		},
 	},
 	{
 		name: "GetPRs",
-		fetch: func(client githubclient.Client) ([]githubclient.PR, error) {
+		fetch: func(client githubclient.Client, fetchOptions githubclient.PRFetchOptions) ([]githubclient.PR, error) {
 			return client.GetPRs(
 				context.Background(),
 				[]models.PullRequestRef{{Repository: assigneesTestRepository, Number: 1}},
 				noFilters,
+				fetchOptions,
 			)
 		},
 	},
@@ -143,9 +141,9 @@ func TestPRAssigneesAreTheAssignedUsersInGitHubOrder(t *testing.T) {
 	for _, path := range assigneesFetchPaths {
 		for _, isReadingAssignees := range []bool{true, false} {
 			t.Run(path.name+", "+readingAssigneesCaseName(isReadingAssignees), func(t *testing.T) {
-				client, _ := newAssigneesTestClient(assigneesTestOptions(path.merged), isReadingAssignees)
+				client, _ := newAssigneesTestClient(assigneesTestOptions(path.merged))
 
-				prs, err := path.fetch(client)
+				prs, err := path.fetch(client, readingAssigneesOptions(isReadingAssignees))
 
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)
@@ -168,9 +166,9 @@ func TestOnlyPullRequestQueriesSelectAssignedActorsAndOnlyWhenReadingAssignees(t
 	for _, path := range assigneesFetchPaths {
 		for _, isReadingAssignees := range []bool{true, false} {
 			t.Run(path.name+", "+readingAssigneesCaseName(isReadingAssignees), func(t *testing.T) {
-				client, transport := newAssigneesTestClient(assigneesTestOptions(path.merged), isReadingAssignees)
+				client, transport := newAssigneesTestClient(assigneesTestOptions(path.merged))
 
-				if _, err := path.fetch(client); err != nil {
+				if _, err := path.fetch(client, readingAssigneesOptions(isReadingAssignees)); err != nil {
 					t.Fatalf("unexpected error: %v", err)
 				}
 
@@ -202,9 +200,9 @@ func TestEachFetchPathLogsEachPRsAssigneesWhenReadingAssignees(t *testing.T) {
 		for _, isReadingAssignees := range []bool{true, false} {
 			t.Run(path.name+", "+readingAssigneesCaseName(isReadingAssignees), func(t *testing.T) {
 				logOutput := loghelpers.CaptureLog(t)
-				client, _ := newAssigneesTestClient(assigneesTestOptions(path.merged), isReadingAssignees)
+				client, _ := newAssigneesTestClient(assigneesTestOptions(path.merged))
 
-				if _, err := path.fetch(client); err != nil {
+				if _, err := path.fetch(client, readingAssigneesOptions(isReadingAssignees)); err != nil {
 					t.Fatalf("unexpected error: %v", err)
 				}
 
@@ -243,15 +241,19 @@ func assertLogsNoAssigneesLine(
 ) {
 	t.Helper()
 	logOutput := loghelpers.CaptureLog(t)
-	client, _ := newAssigneesTestClient(opts, true)
+	client, _ := newAssigneesTestClient(opts)
 
-	if _, err := path.fetch(client); err != nil {
+	if _, err := path.fetch(client, readingAssigneesOptions(true)); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
 	if strings.Contains(logOutput.String(), "Assignees of PR") {
 		t.Errorf("log names assignees of a failed PR, expected not, got:\n%s", logOutput.String())
 	}
+}
+
+func readingAssigneesOptions(isReadingAssignees bool) githubclient.PRFetchOptions {
+	return githubclient.PRFetchOptions{IsReadingAssignees: isReadingAssignees}
 }
 
 func readingAssigneesCaseName(isReadingAssignees bool) string {

@@ -32,7 +32,7 @@ func isMondayInUTC(runStart time.Time) bool {
 
 // See run.spec.md for this function's full behaviour.
 func Run(
-	getGitHubClient func(token, tokenForState string, isReadingAssignees bool) githubclient.Client,
+	getGitHubClient func(token, tokenForState string) githubclient.Client,
 	getSlackClient func(token string) slackclient.Client,
 	isMergeStatsDay bool,
 ) error {
@@ -41,9 +41,7 @@ func Run(
 		return fmt.Errorf("configuration error: %w", err)
 	}
 	cfg.Print()
-	githubClient := getGitHubClient(
-		cfg.GithubToken, cfg.GithubTokenForState, cfg.ContentInputs.ShowAssigneesAsAuthors,
-	)
+	githubClient := getGitHubClient(cfg.GithubToken, cfg.GithubTokenForState)
 	slackClient := getSlackClient(cfg.SlackBotToken)
 
 	if cfg.SlackChannelID == "" {
@@ -59,7 +57,8 @@ func Run(
 
 	generatedAt := time.Now().UTC()
 	openPRs, err := findOpenPRs(githubClient, cfg, githubclient.PRFetchOptions{
-		IncludeDrafts: cfg.CanvasEnabled(),
+		IncludeDrafts:      cfg.CanvasEnabled(),
+		IsReadingAssignees: cfg.ContentInputs.ShowAssigneesAsAuthors,
 	})
 	if err != nil {
 		return err
@@ -422,7 +421,7 @@ func fetchPRsByRef(
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), prFetchTimeout)
 	defer cancel()
-	return githubClient.GetPRs(ctx, refs, cfg.GetFiltersForRepository)
+	return githubClient.GetPRs(ctx, refs, cfg.GetFiltersForRepository, mergedAndByRefFetchOptions(cfg))
 }
 
 func findOpenPRs(
@@ -449,7 +448,13 @@ func findRecentlyMergedPRs(
 		cfg.GetFiltersForRepository,
 		generatedAt.Add(-githubclient.RecentlyMergedWindow),
 		mergedPRCache,
+		mergedAndByRefFetchOptions(cfg),
 	)
+}
+
+// The merged fetches and GetPRs never read IncludeDrafts, so they get no value for it.
+func mergedAndByRefFetchOptions(cfg config.Config) githubclient.PRFetchOptions {
+	return githubclient.PRFetchOptions{IsReadingAssignees: cfg.ContentInputs.ShowAssigneesAsAuthors}
 }
 
 func computeMergeStats(
@@ -493,7 +498,9 @@ func findPRsMergedSince(
 ) ([]githubclient.PR, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), prFetchTimeout)
 	defer cancel()
-	return githubClient.FindPRsMergedSince(ctx, cfg.Repositories, cfg.GetFiltersForRepository, mergedSince)
+	return githubClient.FindPRsMergedSince(
+		ctx, cfg.Repositories, cfg.GetFiltersForRepository, mergedSince, mergedAndByRefFetchOptions(cfg),
+	)
 }
 
 // Returns a handler function that saves the sent Slack message blocks as a JSON file.

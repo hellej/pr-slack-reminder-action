@@ -518,7 +518,7 @@ func TestEnrichPRs(t *testing.T) {
 			transport := &fakeEnrichTransport{fixtureByNumber: tt.fixtureByNumber}
 			testClient := &client{graphql: graphqlClient{transport: transport, retryPolicy: retryPolicy}}
 
-			prs, err := testClient.enrichPRsWithReviewInfo(context.Background(), testPRResults(tt.prCount))
+			prs, err := testClient.enrichPRsWithReviewInfo(context.Background(), testPRResults(tt.prCount), false)
 
 			if tt.expectedErrorMsg != "" {
 				if err == nil {
@@ -561,7 +561,7 @@ func TestEnrichPRsFieldErrorOnCommentsLosesTheSnooze(t *testing.T) {
 	}}
 	testClient := &client{graphql: graphqlClient{transport: transport, retryPolicy: retryPolicy}}
 
-	prs, err := testClient.enrichPRsWithReviewInfo(context.Background(), testPRResults(1))
+	prs, err := testClient.enrichPRsWithReviewInfo(context.Background(), testPRResults(1), false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -598,7 +598,7 @@ func TestEnrichPRsLeavesAFailedPRReadyForReviewAtItsCreationTime(t *testing.T) {
 		pr: &PullRequest{Number: 1, CreatedAt: createdAt}, repository: testRepositories[0],
 	}
 
-	prs, err := testClient.enrichPRsWithReviewInfo(context.Background(), []PRResult{prResult})
+	prs, err := testClient.enrichPRsWithReviewInfo(context.Background(), []PRResult{prResult}, false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -659,7 +659,7 @@ func TestEnrichPRsMarksOnlyPRsEnrichedWithoutAnErrorAsComplete(t *testing.T) {
 	})}
 	testClient := &client{graphql: graphqlClient{transport: transport, retryPolicy: retry.DefaultPolicy()}}
 
-	prs, err := testClient.enrichPRsWithReviewInfo(context.Background(), testPRResults(4))
+	prs, err := testClient.enrichPRsWithReviewInfo(context.Background(), testPRResults(4), false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

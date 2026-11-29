@@ -32,7 +32,9 @@ func fullPullRequestFragment(isReadingAssignees bool) pullRequestFragment {
 
 // Fetches the referenced PRs with their reviews and comments, in input order. A PR that cannot
 // be fetched fails the call: unlike in FindOpenPRs there are no listed scalars to fall back to.
-func (c *client) getPRsByRef(ctx context.Context, references []models.PullRequestRef) ([]PR, error) {
+func (c *client) getPRsByRef(
+	ctx context.Context, references []models.PullRequestRef, isReadingAssignees bool,
+) ([]PR, error) {
 	batches := slices.Collect(slices.Chunk(references, enrichBatchSize))
 	fetchedBatches := make([][]PR, len(batches))
 
@@ -41,7 +43,7 @@ func (c *client) getPRsByRef(ctx context.Context, references []models.PullReques
 
 	for index, batch := range batches {
 		batchGroup.Go(func() error {
-			prs, err := c.getPRBatchByRef(batchCtx, batch)
+			prs, err := c.getPRBatchByRef(batchCtx, batch, isReadingAssignees)
 			fetchedBatches[index] = prs
 			return err
 		})
@@ -53,9 +55,9 @@ func (c *client) getPRsByRef(ctx context.Context, references []models.PullReques
 }
 
 func (c *client) getPRBatchByRef(
-	ctx context.Context, references []models.PullRequestRef,
+	ctx context.Context, references []models.PullRequestRef, isReadingAssignees bool,
 ) ([]PR, error) {
-	query := buildPullRequestsQuery(references, fullPullRequestFragment(c.isReadingAssignees).selection())
+	query := buildPullRequestsQuery(references, fullPullRequestFragment(isReadingAssignees).selection())
 
 	var data aliasedData[pullRequestWrapperNode]
 	fieldErrors, err := c.graphql.Do(ctx, query.text, query.variables, query.aliases, &data)
@@ -75,7 +77,9 @@ func (c *client) getPRBatchByRef(
 		logEnrichment(reference.Repository, reference.Number, node, aliasError)
 		prs[index] = prWithReviewers(pullRequestFromNode(node), reference.Repository, node)
 		prs[index].HasCompleteReviewerInfo = aliasError == nil
-		c.logAssignees(prs[index])
+		if isReadingAssignees {
+			logAssignees(prs[index])
+		}
 	}
 	return prs, nil
 }

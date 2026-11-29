@@ -142,7 +142,9 @@ func enrichedPullRequestFragment(isReadingAssignees bool) pullRequestFragment {
 
 // Fetches reviews and comments for the given PRs and returns them enriched, in input order.
 // Enrichment failures scoped to one PR are logged and leave that PR without reviewer info.
-func (c *client) enrichPRsWithReviewInfo(ctx context.Context, prResults []PRResult) ([]PR, error) {
+func (c *client) enrichPRsWithReviewInfo(
+	ctx context.Context, prResults []PRResult, isReadingAssignees bool,
+) ([]PR, error) {
 	log.Printf("\nFetching pull request reviews and comments for PRs")
 
 	batches := slices.Collect(slices.Chunk(prResults, enrichBatchSize))
@@ -153,7 +155,7 @@ func (c *client) enrichPRsWithReviewInfo(ctx context.Context, prResults []PRResu
 
 	for index, batch := range batches {
 		batchGroup.Go(func() error {
-			enriched, err := c.enrichPRBatch(batchCtx, batch)
+			enriched, err := c.enrichPRBatch(batchCtx, batch, isReadingAssignees)
 			enrichedBatches[index] = enriched
 			return err
 		})
@@ -164,10 +166,12 @@ func (c *client) enrichPRsWithReviewInfo(ctx context.Context, prResults []PRResu
 	return utilities.FlatMap(enrichedBatches), nil
 }
 
-func (c *client) enrichPRBatch(ctx context.Context, batch []PRResult) ([]PR, error) {
+func (c *client) enrichPRBatch(
+	ctx context.Context, batch []PRResult, isReadingAssignees bool,
+) ([]PR, error) {
 	query := buildPullRequestsQuery(
 		utilities.Map(batch, PRResult.getPullRequestRef),
-		enrichedPullRequestFragment(c.isReadingAssignees).selection(),
+		enrichedPullRequestFragment(isReadingAssignees).selection(),
 	)
 
 	var data aliasedData[pullRequestWrapperNode]
@@ -181,7 +185,9 @@ func (c *client) enrichPRBatch(ctx context.Context, batch []PRResult) ([]PR, err
 	for index, result := range batch {
 		alias := query.aliases[index]
 		enriched[index] = enrichedPR(result, data.ByAlias[alias], errorsForAlias(alias, err, fieldErrors))
-		c.logAssignees(enriched[index])
+		if isReadingAssignees {
+			logAssignees(enriched[index])
+		}
 	}
 	return enriched, nil
 }

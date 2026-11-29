@@ -97,8 +97,8 @@ func (f pullRequestFragment) selection() pullRequestSelection {
 	}
 }
 
-// Selected only when the client reads assignees, by the enrichment and GetPRs queries alone. See
-// [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
+// Selected only with PRFetchOptions.IsReadingAssignees on, by the enrichment and GetPRs queries
+// alone. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
 const assignedActorsSelection = `
   assignedActors(first: 10) { nodes { __typename ... on User { login name } } }`
 
@@ -189,8 +189,8 @@ func logEnrichment(repository models.Repository, number int, node pullRequestNod
 }
 
 // A PR with a fetch error has its own error line, and its assignees may be unread.
-func (c *client) logAssignees(pr PR) {
-	if !c.isReadingAssignees || !pr.HasCompleteReviewerInfo {
+func logAssignees(pr PR) {
+	if !pr.HasCompleteReviewerInfo {
 		return
 	}
 	assigneeLogins := utilities.Map(pr.Assignees, func(assignee Collaborator) string { return assignee.Login })

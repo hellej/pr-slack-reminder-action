@@ -267,6 +267,7 @@ func TestFindRecentlyMergedPRsCutsTheWindowClientSide(t *testing.T) {
 
 	prs, err := testClient.FindRecentlyMergedPRs(
 		context.Background(), testRepositories[:1], noTestFilters, testMergedSince, nil,
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -296,6 +297,7 @@ func TestFindRecentlyMergedPRsKeepsTheNewestUpToTheCap(t *testing.T) {
 
 	prs, err := testClient.FindRecentlyMergedPRs(
 		context.Background(), testRepositories[:1], noTestFilters, testMergedSince, nil,
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -363,6 +365,7 @@ func TestFindRecentlyMergedPRsAppliesFilters(t *testing.T) {
 				func(models.Repository) config.Filters { return tt.filters },
 				testMergedSince,
 				nil,
+				PRFetchOptions{},
 			)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
@@ -417,6 +420,7 @@ func TestFindRecentlyMergedPRsCarriesReviewersAndKeepsASnoozedPR(t *testing.T) {
 
 	prs, err := testClient.FindRecentlyMergedPRs(
 		context.Background(), testRepositories[:1], noTestFilters, testMergedSince, nil,
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -454,6 +458,7 @@ func TestFindRecentlyMergedPRsDegradesWhenEnrichmentFails(t *testing.T) {
 
 	prs, err := testClient.FindRecentlyMergedPRs(
 		context.Background(), testRepositories[:1], noTestFilters, testMergedSince, nil,
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -496,6 +501,7 @@ func TestFindRecentlyMergedPRsSendsNoEnrichmentWhenEveryResultIsCached(t *testin
 	prs, err := testClient.FindRecentlyMergedPRs(
 		context.Background(), testRepositories[:1], noTestFilters, testMergedSince,
 		[]PR{cachedMergedPR(1, "Cached PR 1"), cachedMergedPR(2, "Cached PR 2")},
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -526,6 +532,7 @@ func TestFindRecentlyMergedPRsMatchesTheCacheByRepositoryAndNumber(t *testing.T)
 	prs, err := testClient.FindRecentlyMergedPRs(
 		context.Background(), testRepositories[:1], noTestFilters, testMergedSince,
 		[]PR{otherRepositoryPR},
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -552,6 +559,7 @@ func TestFindRecentlyMergedPRsKeepsCachedPRsWhenEnrichingTheRestFails(t *testing
 
 	prs, err := testClient.FindRecentlyMergedPRs(
 		context.Background(), testRepositories[:1], noTestFilters, testMergedSince, []PR{cachedPR},
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -585,6 +593,7 @@ func TestFindPRsMergedSinceEnrichesEveryMergeInTheWindow(t *testing.T) {
 
 	prs, err := testClient.FindPRsMergedSince(
 		context.Background(), testRepositories[:1], noTestFilters, testMergedSince,
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -620,6 +629,7 @@ func TestFindPRsMergedSinceAppliesFilters(t *testing.T) {
 		testRepositories[:1],
 		func(models.Repository) config.Filters { return config.Filters{IgnoredTerms: []string{"PR 2"}} },
 		testMergedSince,
+		PRFetchOptions{},
 	)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -644,6 +654,7 @@ func TestFindPRsMergedSinceFailsWhenEnrichmentFails(t *testing.T) {
 
 	prs, err := testClient.FindPRsMergedSince(
 		context.Background(), testRepositories[:1], noTestFilters, testMergedSince,
+		PRFetchOptions{},
 	)
 	if err == nil || !strings.Contains(err.Error(), "status 500") {
 		t.Fatalf("error = %v with %d PRs, expected the enrichment failure", err, len(prs))
@@ -659,6 +670,7 @@ func TestFindPRsMergedSinceFailsWhenTheSearchFails(t *testing.T) {
 
 	_, err := testClient.FindPRsMergedSince(
 		context.Background(), testRepositories, noTestFilters, testMergedSince,
+		PRFetchOptions{},
 	)
 	if err == nil || !strings.Contains(err.Error(), "error fetching merged pull requests") {
 		t.Errorf("error = %v, expected the search failure", err)

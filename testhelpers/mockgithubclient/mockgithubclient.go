@@ -114,10 +114,8 @@ func (r *FetchRecording) recordStateArtifactDownload() {
 	r.StateArtifactDownloads++
 }
 
-func MakeMockGitHubClientGetter(
-	opts MockGitHubClientOptions,
-) func(token, tokenForState string, isReadingAssignees bool) githubclient.Client {
-	return func(token, tokenForState string, isReadingAssignees bool) githubclient.Client {
+func MakeMockGitHubClientGetter(opts MockGitHubClientOptions) func(token, tokenForState string) githubclient.Client {
+	return func(token, tokenForState string) githubclient.Client {
 		mockHTTPClient := &mockHTTPClient{
 			response: &http.Response{
 				StatusCode: 200,
@@ -140,7 +138,6 @@ func MakeMockGitHubClientGetter(
 			mockActionsService,
 			NewGraphQLTransport(opts),
 			retry.DefaultPolicy(),
-			isReadingAssignees,
 		)
 	}
 }

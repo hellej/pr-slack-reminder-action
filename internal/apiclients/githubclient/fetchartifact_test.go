@@ -400,7 +400,7 @@ func TestFetchLatestArtifactByName(t *testing.T) {
 			zipClient := &scriptedZipClient{t: t, results: tt.zipResults, zipData: zipData}
 
 			var loaded testState
-			err := NewClient(zipClient, actions, nil, retryPolicy, false).FetchLatestArtifactByName(
+			err := NewClient(zipClient, actions, nil, retryPolicy).FetchLatestArtifactByName(
 				context.Background(), "test-owner", "test-repo", "test-artifact",
 				cmp.Or(tt.jsonFilePath, "state.json"), &loaded,
 			)
@@ -446,7 +446,7 @@ func TestFetchLatestArtifactByNameGivesEachCallA15sAttemptDeadline(t *testing.T)
 
 	started := time.Now()
 	var loaded testState
-	err := NewClient(zipClient, actions, nil, retry.DefaultPolicy(), false).FetchLatestArtifactByName(
+	err := NewClient(zipClient, actions, nil, retry.DefaultPolicy()).FetchLatestArtifactByName(
 		context.Background(), "test-owner", "test-repo", "test-artifact", "state.json", &loaded,
 	)
 	finished := time.Now()
@@ -486,7 +486,7 @@ func TestFetchLatestArtifactByNameRetriesAZipDownloadCutOffByItsDeadline(t *test
 			}
 
 			var loaded testState
-			err := NewClient(zipClient, actions, nil, retryPolicy, false).FetchLatestArtifactByName(
+			err := NewClient(zipClient, actions, nil, retryPolicy).FetchLatestArtifactByName(
 				context.Background(), "test-owner", "test-repo", "test-artifact", "state.json", &loaded,
 			)
 
