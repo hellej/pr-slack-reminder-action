@@ -907,7 +907,7 @@ func TestPRWithReviewersCountsEachReviewersLatestOpinionatedReviewAsTheirApprova
 }
 
 // acme-ai opened the PR for alice, its assignee. bob reviews. The GitHub author is a User, so
-// only the author side rule, not the bot rule, can leave acme-ai out.
+// only the rule leaving out the GitHub author, not the bot rule, can leave acme-ai out.
 func assignedPRNode(node pullRequestNode) PR {
 	node.AssignedActors = connection[*authorNode]{Nodes: []*authorNode{userAuthorNode("alice")}}
 	return prWithReviewersOfNode(userAuthorNode("acme-ai"), node)
@@ -917,7 +917,7 @@ func commentByAuthor(author *authorNode) commentNode {
 	return commentNode{Author: author, CreatedAt: time.Date(2026, 10, 6, 8, 0, 0, 0, time.UTC)}
 }
 
-func TestPRWithReviewersReadsTheAssigneesAsTheAuthorSideOfThreadsCommentersAndFirstReview(t *testing.T) {
+func TestPRWithReviewersTreatsTheAssigneesAsTheAuthorInThreadsCommentersAndFirstReview(t *testing.T) {
 	t.Run("an assignee's last comment hands the thread back to the reviewer", func(t *testing.T) {
 		pr := assignedPRNode(pullRequestNode{ReviewThreads: connection[reviewThreadNode]{
 			Nodes: []reviewThreadNode{threadWithLastComment(false, userAuthorNode("alice"))},
@@ -934,7 +934,7 @@ func TestPRWithReviewersReadsTheAssigneesAsTheAuthorSideOfThreadsCommentersAndFi
 			t.Errorf("HasThreadWaitingForAuthor = true, expected false")
 		}
 	})
-	t.Run("a reviewer's last comment still waits for the author side", func(t *testing.T) {
+	t.Run("a reviewer's last comment still waits for the author or an assignee", func(t *testing.T) {
 		pr := assignedPRNode(pullRequestNode{ReviewThreads: connection[reviewThreadNode]{
 			Nodes: []reviewThreadNode{threadWithLastComment(false, userAuthorNode("bob"))},
 		}})
@@ -942,7 +942,7 @@ func TestPRWithReviewersReadsTheAssigneesAsTheAuthorSideOfThreadsCommentersAndFi
 			t.Errorf("HasThreadWaitingForAuthor = false, expected true")
 		}
 	})
-	t.Run("the author side's comments and reviews make no commenter and no first review", func(t *testing.T) {
+	t.Run("comments and reviews by the author and the assignee make no commenter and no first review", func(t *testing.T) {
 		pr := assignedPRNode(pullRequestNode{
 			Reviews: connection[reviewNode]{Nodes: []reviewNode{
 				reviewSubmittedAtHour("COMMENTED", "alice", 8),

@@ -32,7 +32,6 @@ status: draft
 
 - **Assignees**: the PR's assigned actors that GitHub types `User`, in the order GitHub returns them. Bots, mannequins and organizations are skipped
 - **Shown authors**: with the input on and at least one assignee, the assignees. Otherwise the GitHub author alone
-- **Author side**: the GitHub author plus the assignees. The assignees are empty with the input off, so the author side is then the GitHub author alone
 
 ### GitHub API
 
@@ -74,7 +73,7 @@ PR #12 is opened by `acme-ai` and assigned to `alice` (mapped to a Slack user, n
 ## Summary
 
 1. (checkpoint) Read assignees behind the new input, prove the field live, and document the input
-2. Treat the author side as the author in thread turns, commenters and time to first review
+2. Treat the assignees as the author in thread turns, commenters and time to first review
 3. Show the shown authors on message and canvas rows, and keep PRs with assignees out of collapsed rows
 
 ## Steps
@@ -93,12 +92,12 @@ PR #12 is opened by `acme-ai` and assigned to `alice` (mapped to a Slack user, n
   - `make check-style` and `go run .github/scripts/check_inputs.go` pass
 - If the Build E2E log shows a `FORBIDDEN` error or no assignee on PR #69, stop and report: the needed permission is the user's call
 
-### 2. Author side in thread turns, commenters and time to first review
+### 2. Assignees as the author in thread turns, commenters and time to first review
 
-- `internal/apiclients/githubclient`, ~3 comparisons in `prWithReviewers`' helpers. The comparisons read the author side, so the input doesn't reach the helpers:
-  - `HasThreadWaitingForAuthor`: a thread whose last commenter is on the author side is not waiting
-  - `CommentedByUsers` leaves out the author side
-  - `FirstReviewAt` leaves out the author side's reviews. The merge stats' median time to first review follows
+- `internal/apiclients/githubclient`, ~3 comparisons in `prWithReviewers`' helpers. The comparisons read the GitHub author and the assignees, so the input doesn't reach the helpers:
+  - `HasThreadWaitingForAuthor`: a thread whose last commenter is the GitHub author or an assignee is not waiting
+  - `CommentedByUsers` leaves out the GitHub author and the assignees
+  - `FirstReviewAt` leaves out the reviews by the GitHub author and the assignees. The merge stats' median time to first review follows
 - Unchanged: `ApprovedByUsers`, `StaleApprovedByUsers` and `HasOutstandingChangesRequest` compare against the GitHub author only
 - Tests pin: an assignee's reply hands a thread back, the GitHub author's reply still does, an assignee's comment review leaves no commenter and no first review, and an assignee's approval still approves. An assignee's dismissed approval still makes a stale approver, and their changes request still counts as outstanding
 - `githubclient.spec.md`: the three rules, plus an oddity: any PR left without reviewer info has no assignees, so it shows, and can collapse, under the GitHub author
@@ -143,4 +142,4 @@ PR #12 is opened by `acme-ai` and assigned to `alice` (mapped to a Slack user, n
 
 - The listing nests PRs under `pullRequests(first: 100)` per repository, and the merged search under `search(first: 100)`. A connection there adds 100 requests, 1 point, per repository per query, by the formula
 - The enrichment and `GetPRs` batches nest 25 PRs, adding 0.25 points per batch
-- The rows and the author side read assignees only off enriched PRs, so the listing has no use for them
+- The rows and the review rules read assignees only off enriched PRs, so the listing has no use for them

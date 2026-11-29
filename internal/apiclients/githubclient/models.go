@@ -97,8 +97,9 @@ type PR struct {
 	// Empty unless the fetch had PRFetchOptions.IsReadingAssignees on. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
 	Assignees    []Collaborator `json:",omitempty"`
 	SnoozedUntil *time.Time
-	// An unresolved review thread whose last comment is neither the author side's nor a bot's. A
-	// thread with no comments, or one whose last commenter GitHub no longer reports, counts too.
+	// An unresolved review thread whose last comment came from someone other than the GitHub
+	// author, an assignee or a bot. A thread with no comments, or one whose last commenter GitHub
+	// no longer reports, counts too.
 	HasThreadWaitingForAuthor    bool
 	Conflicting                  bool // cannot be merged as it stands
 	HasOutstandingChangesRequest bool
@@ -106,7 +107,7 @@ type PR struct {
 	IsInMergeQueue bool `json:",omitempty"`
 	// Nil without a draft-to-ready switch. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
 	FirstReadyForReviewEventAt *time.Time
-	// Nil without a submitted review by a person off the author side. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
+	// Nil without a submitted review by a person other than the GitHub author and the assignees. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
 	FirstReviewAt *time.Time
 	// False after a failed enrichment. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
 	HasCompleteReviewerInfo bool
@@ -169,10 +170,10 @@ func (c Collaborator) GetGitHubName() string {
 }
 
 // GitHub counts an assignee's approval, so stale approvers leave out the GitHub author alone.
-// Commenters leave out the whole author side. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
+// Commenters leave out the GitHub author and the assignees. See [githubclient.spec.md § Behaviour](githubclient.spec.md#behaviour)
 func deriveStaleApproversAndCommenters(
 	author Collaborator,
-	authorSide, approvedBy, dismissedApprovers, reviewAuthors, timelineCommenters []Collaborator,
+	authorAndAssignees, approvedBy, dismissedApprovers, reviewAuthors, timelineCommenters []Collaborator,
 ) (staleApprovedBy, commentedBy []Collaborator) {
 	staleApprovedBy = utilities.Filter(
 		utilities.UniqueFunc(dismissedApprovers, isUniqueCollaborator),
@@ -182,7 +183,7 @@ func deriveStaleApproversAndCommenters(
 	allCommenters := slices.Concat(reviewAuthors, timelineCommenters)
 	commentedBy = utilities.Filter(
 		utilities.UniqueFunc(allCommenters, isUniqueCollaborator),
-		isNotAmong(slices.Concat(authorSide, approvedBy, staleApprovedBy)),
+		isNotAmong(slices.Concat(authorAndAssignees, approvedBy, staleApprovedBy)),
 	)
 	return staleApprovedBy, commentedBy
 }
