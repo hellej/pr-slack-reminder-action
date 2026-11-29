@@ -254,7 +254,7 @@ func buildOpenPRBulletPoint(pr prview.PR) slack.RichTextElement {
 		),
 	}
 	elements = append(elements, buildAgeElements(pr)...)
-	elements = append(elements, buildBySegmentElements(pr)...)
+	elements = append(elements, buildShownAuthorsElements(pr)...)
 	staleApprovers, commenters := pr.ReviewerGroupsForOpenRow()
 	return slack.NewRichTextSection(append(
 		elements, getReviewersElements(pr.Approvers, staleApprovers, commenters, pr.MergeBlockers())...,
@@ -274,7 +274,7 @@ func buildMergedPRBulletPoint(pr prview.PR) slack.RichTextElement {
 			" "+mergedText, &slack.RichTextSectionTextStyle{Italic: true},
 		))
 	}
-	elements = append(elements, buildBySegmentElements(pr)...)
+	elements = append(elements, buildShownAuthorsElements(pr)...)
 	return slack.NewRichTextSection(append(
 		elements, getReviewersElements(pr.Approvers, pr.StaleApprovers, pr.Commenters, nil)...,
 	)...)
@@ -296,7 +296,7 @@ func buildAgeElements(pr prview.PR) []slack.RichTextSectionElement {
 	}
 }
 
-func buildBySegmentElements(pr prview.PR) []slack.RichTextSectionElement {
+func buildShownAuthorsElements(pr prview.PR) []slack.RichTextSectionElement {
 	authorSeparator := slack.RichTextSectionElement(
 		slack.NewRichTextSectionTextElement(", ", &slack.RichTextSectionTextStyle{}),
 	)
