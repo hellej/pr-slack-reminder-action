@@ -421,7 +421,7 @@ func fetchPRsByRef(
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), prFetchTimeout)
 	defer cancel()
-	return githubClient.GetPRs(ctx, refs, cfg.GetFiltersForRepository, asPrFetchOptions(cfg))
+	return githubClient.GetPRs(ctx, refs, cfg.GetFiltersForRepository, toPrFetchOptions(cfg))
 }
 
 func findOpenPRs(
@@ -448,11 +448,11 @@ func findRecentlyMergedPRs(
 		cfg.GetFiltersForRepository,
 		generatedAt.Add(-githubclient.RecentlyMergedWindow),
 		mergedPRCache,
-		asPrFetchOptions(cfg),
+		toPrFetchOptions(cfg),
 	)
 }
 
-func asPrFetchOptions(cfg config.Config) githubclient.PRFetchOptions {
+func toPrFetchOptions(cfg config.Config) githubclient.PRFetchOptions {
 	return githubclient.PRFetchOptions{IsReadingAssignees: cfg.ContentInputs.ShowAssigneesAsAuthors}
 }
 
@@ -498,7 +498,7 @@ func findPRsMergedSince(
 	ctx, cancel := context.WithTimeout(context.Background(), prFetchTimeout)
 	defer cancel()
 	return githubClient.FindPRsMergedSince(
-		ctx, cfg.Repositories, cfg.GetFiltersForRepository, mergedSince, asPrFetchOptions(cfg),
+		ctx, cfg.Repositories, cfg.GetFiltersForRepository, mergedSince, toPrFetchOptions(cfg),
 	)
 }
 
