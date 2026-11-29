@@ -28,7 +28,8 @@ Check it against:
   their low-level detail, is a `medium` Fix. Name the refactor: the helper to extract and
   its name, the reorder. A short, plain function needs none
 - Every name the change added or kept in code it touched: a clearer one, even only
-  slightly more explicit, is a `nit` naming it
+  slightly more explicit, is a `nit` naming it. Clearer means it names what the value
+  holds or the element shows, per [AGENTS.md § Code Style](../../AGENTS.md#code-style), never only that it matches another name
   - A name that reads clearly only next to its comment, or only to someone who has read
     the spec, is a `medium` Fix. A term coined in a spec doesn't make a name clear
   - A name the plan specifies gets the same check. Matching the plan doesn't make it clear
