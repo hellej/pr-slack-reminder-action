@@ -12,13 +12,15 @@ This repo is public: anyone can read the issue, search engines index it, and a l
 
 1. Gather the facts from the user's words and the session. Ask only for what a reader couldn't do without, e.g. the steps for a bug
 2. Pick the kind: a bug (the action does something wrong) or a feature request (anything else)
-3. Write the draft to `.local/issues/<short-slug>.md`, following [§ The Issue](#the-issue) and the `writing` skill
-4. Scrub it per [§ Keep It Private](#keep-it-private)
-5. Show the user the title, the label and the whole body, exactly as they will be posted. Ask for a yes
+3. Search this repo's issues and PRs, in any state, for related ones, per [§ Related](#related)
+   - An issue or PR already covers the same problem or wish: show it to the user and ask whether to comment there instead
+4. Write the draft to `.local/issues/<short-slug>.md`, following [§ The Issue](#the-issue) and the `writing` skill
+5. Scrub it per [§ Keep It Private](#keep-it-private)
+6. Show the user the title, the label and the whole body, exactly as they will be posted. Ask for a yes
    - Any change: edit the file, scrub again, show it again
-6. On a yes, and only then:
+7. On a yes, and only then:
    `gh issue create --repo hellej/pr-slack-reminder-action --title "<title>" --label <bug|enhancement> --body-file .local/issues/<short-slug>.md`
-7. Reply with the issue's link
+8. Reply with the issue's link
 
 ## Keep It Private
 
@@ -33,7 +35,18 @@ Leave out everything that names or hints at the work setup/context/data:
 
 Use generic stand-ins: "a private repo", "a repo owned by another team", "a colleague", "PR A", "a required check". Keep the counts and timings that matter, e.g. "6 Dependabot PRs opened at once", "after about 2 hours".
 
-Before showing the draft, read it once more for proper nouns, numbers and quoted text. Each must be generic, or about this action itself (a message section, the canvas, an input, a run mode).
+Before showing the draft, read it once more for proper nouns, numbers and quoted text. Each must be generic, or about this action itself (a message section, the canvas, an input, a run mode, an issue or PR in this repo).
+
+## Related
+
+- Search this repo's issues and PRs (open, closed and merged) with a few keyword sets from the issue's wording, e.g. a message section, an input, a run mode:
+  - `gh issue list --repo hellej/pr-slack-reminder-action --state all --search "<keywords>" --limit 20`
+  - `gh pr list --repo hellej/pr-slack-reminder-action --state all --search "<keywords>" --limit 20`
+- Only `hellej/pr-slack-reminder-action`: never search, read or list an issue or PR of another repo, e.g. one of the work setup's repos
+- Read a likely match's body (`gh issue view` or `gh pr view <number> --repo hellej/pr-slack-reminder-action`) before calling it related
+- Related: the same area of the action, a cause or fix one would share, one that blocks the other, or a PR that added or last changed the behaviour. Not just a shared word
+- List each under the draft's last heading, `### Related`, with its kind and state:
+  - `- #<number> (open issue | closed issue | open PR | merged PR | closed PR): <how it relates, in a few words>`
 
 ## The Issue
 
@@ -45,6 +58,7 @@ Before showing the draft, read it once more for proper nouns, numbers and quoted
   - A guess at the cause goes under `### Notes`, marked as a guess
 - Bullets under headings, no prose. Short, plain words
 - Drop a heading that would be empty
+- `### Related` comes last, after the kind's headings below. See [§ Related](#related)
 
 ### Bug
 
