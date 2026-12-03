@@ -6,12 +6,13 @@ argument-hint: "Optional: what you're about to implement, change or fix"
 
 # Mandatory Pre-Coding Read Sequence
 
-Before writing or editing any `.go` file, re-read these [AGENTS.md](../../../AGENTS.md) sections in full. Each read is mandatory, and their rules are too:
+Before writing or editing any `.go` file, re-read these sections in full. Each read is mandatory, and their rules are too:
 
-- **Package Specs**, then the touched package's `<package>.spec.md`
-- **Git**
-- **Code Style**
-- **Testing**
+- [AGENTS.md § Package Specs](../../../AGENTS.md#package-specs), then the touched package's `<package>.spec.md`
+- [AGENTS.md § Git](../../../AGENTS.md#git)
+- [AGENTS.md § Code Style](../../../AGENTS.md#code-style)
+- [AGENTS.md § Testing](../../../AGENTS.md#testing)
+- When the change touches a GitHub query, a retry or a workflow trigger: [AGENTS.md § GitHub API Budget](../../../AGENTS.md#github-api-budget)
 
 ## Mandatory Implementation Steps
 

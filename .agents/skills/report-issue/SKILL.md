@@ -20,6 +20,7 @@ This repo is public: anyone can read the issue, search engines index it, and a l
    - Any change: edit the file, scrub again, show it again
 7. On a yes, and only then:
    `gh issue create --repo hellej/pr-slack-reminder-action --title "<title>" --label <bug|enhancement> --body-file .local/issues/<short-slug>.md`
+   - When `gh issue` fails: [§ When gh Fails](#when-gh-fails)
 8. Reply with the issue's link
 
 ## Keep It Private
@@ -42,11 +43,21 @@ Before showing the draft, read it once more for proper nouns, numbers and quoted
 - Search this repo's issues and PRs (open, closed and merged) with a few keyword sets from the issue's wording, e.g. a message section, an input, a run mode:
   - `gh issue list --repo hellej/pr-slack-reminder-action --state all --search "<keywords>" --limit 20`
   - `gh pr list --repo hellej/pr-slack-reminder-action --state all --search "<keywords>" --limit 20`
+  - When these fail: [§ When gh Fails](#when-gh-fails)
 - Only `hellej/pr-slack-reminder-action`: never search, read or list an issue or PR of another repo, e.g. one of the work setup's repos
 - Read a likely match's body (`gh issue view` or `gh pr view <number> --repo hellej/pr-slack-reminder-action`) before calling it related
 - Related: the same area of the action, a cause or fix one would share, one that blocks the other, or a PR that added or last changed the behaviour. Not just a shared word
 - List each under the draft's last heading, `### Related`, with its kind and state:
   - `- #<number> (open issue | closed issue | open PR | merged PR | closed PR): <how it relates, in a few words>`
+
+## When gh Fails
+
+`gh issue` and `gh pr` run on GitHub's GraphQL API, which Claude Code cloud sessions block. Use the GitHub MCP tools, or the REST API through `gh api`:
+
+- Search, once with `is:issue` and once with `is:pull-request`, since the search needs one of them:
+  `gh api -X GET search/issues -f q='repo:hellej/pr-slack-reminder-action is:issue <keywords>' -f per_page=20 -q '.items[] | "#\(.number) \(.state) merged: \(.pull_request.merged_at // "no") \(.title)"'`
+- Read an issue or PR: `gh api repos/hellej/pr-slack-reminder-action/issues/<number> -q .body`. This endpoint serves PRs too
+- Create: `gh api repos/hellej/pr-slack-reminder-action/issues -f title='<title>' -f 'labels[]=<bug|enhancement>' -F body=@.local/issues/<short-slug>.md -q .html_url`
 
 ## The Issue
 

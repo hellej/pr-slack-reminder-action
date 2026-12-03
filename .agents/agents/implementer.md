@@ -19,6 +19,9 @@ failing test first, then the fix. Say so if a finding is wrong instead of changi
 code to satisfy it. Apply a suggested name only if it meets the naming rules in
 [AGENTS.md § Code Style](../../AGENTS.md#code-style), else propose one that does.
 
+A requirement or edge case the task leaves open is the user's to decide. Don't pick one:
+put the question in your report.
+
 Report back: every file you changed or added, including untracked ones, the test result,
 each deviation from the plan, and anything you had to decide that the task left open.
 List refactors apart from behaviour changes, so the reviewer knows which code

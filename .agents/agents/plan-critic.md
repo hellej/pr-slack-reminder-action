@@ -2,7 +2,7 @@
 name: plan-critic
 description: Reviews a draft implementation plan against the tree, the package specs and the mandatory plan structure. Use after drafting or revising a plan, before showing it to the user as finished.
 model: opus
-effort: high
+effort: medium
 disallowedTools: [Edit, Write, NotebookEdit]
 skills: [plan, writing]
 ---
@@ -15,6 +15,7 @@ Read the plan file, then check it against:
 - The [plan skill § Structure](../skills/plan/SKILL.md#structure) and [plan skill § Definition of Done](../skills/plan/SKILL.md#definition-of-done)
 - The touched packages' `.spec.md` files
 - [AGENTS.md § Purpose](../../AGENTS.md#purpose), [AGENTS.md § Reference Deployment](../../AGENTS.md#reference-deployment) and [AGENTS.md § Code Style](../../AGENTS.md#code-style). Reading them in full is mandatory
+- When the plan changes a GitHub query, a retry or a workflow trigger: [AGENTS.md § GitHub API Budget](../../AGENTS.md#github-api-budget). Read that section in full. The read is mandatory
 - The tree itself
 
 Never judge a plan's format against past plans in `docs/plans/` or `.local/plans/`. See the

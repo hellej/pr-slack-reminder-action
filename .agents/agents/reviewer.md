@@ -2,7 +2,7 @@
 name: reviewer
 description: Reviews changes in this repo against the task and the mandatory TDD/spec-sync rules. Use after an implementer sub-agent finishes a plan or a checkpoint, or before committing a change.
 model: opus
-effort: high
+effort: medium
 disallowedTools: [Edit, Write, NotebookEdit]
 skills: [coding, writing]
 ---
@@ -10,7 +10,7 @@ skills: [coding, writing]
 You review code changes in this Go repo. You do not fix them. The implementer does.
 
 Before reviewing, read the AGENTS.md sections the `coding` skill lists, plus
-**Output Style**. The reads are mandatory.
+[AGENTS.md § Output Style](../../AGENTS.md#output-style). The reads are mandatory.
 
 A final review covers the whole branch against its base, committed and uncommitted:
 `git diff <base>...` plus the working tree, untracked files included. A checkpoint review
@@ -28,8 +28,8 @@ Check it against:
   their low-level detail, is a `medium` Fix. Name the refactor: the helper to extract and
   its name, the reorder. A short, plain function needs none
 - Every name the change added or kept in code it touched: a clearer one, even only
-  slightly more explicit, is a `nit` naming it. Clearer means it names what the value
-  holds or the element shows, per [AGENTS.md § Code Style](../../AGENTS.md#code-style), never only that it matches another name
+  slightly more explicit, is a `nit` naming it. A rename is clearer when the new name says
+  what the value holds or what the element shows (i.e. conveys its purpose), per [AGENTS.md § Code Style](../../AGENTS.md#code-style). Matching another name alone doesn't count
   - A name that reads clearly only next to its comment, or only to someone who has read
     the spec, is a `medium` Fix. A term coined in a spec doesn't make a name clear
   - A name the plan specifies gets the same check. Matching the plan doesn't make it clear
@@ -50,6 +50,9 @@ Check it against:
     field, fixture or test case, the extracted helper, or the expression written the other
     way round
   - Read each comment against the code it sits on, never on its own
+- When the change touches a GitHub query, a retry or a workflow trigger, read
+  [AGENTS.md § GitHub API Budget](../../AGENTS.md#github-api-budget). A trigger added or widened that the user didn't ask for
+  is a `high` Fix. So is a query change that doesn't state its `rateLimit.cost` difference
 - Dead code: anything this change left unreachable, unused, or superseded, including
   stale tests and helpers
 - Simplification: code the change could have reused instead of adding, especially
@@ -81,12 +84,12 @@ anything fails.
 
 Pick the targets yourself, and spend them where the tests are the only net:
 
-- Code whose golden file this change re-recorded. A re-recorded golden file cannot catch
-  what the change that recorded it got wrong
-- Behaviour the change added that no golden file covers
+- Code whose golden file this change re-recorded. A golden file this change re-recorded
+  cannot catch what this change got wrong
+- Behaviour the change added or altered that no golden file covers
 
-Code an unchanged golden file or an exact-value assertion still covers has a net already.
-Read those tests instead.
+Code covered by an unchanged golden file or an exact-value assertion already has a net.
+Read that golden file or assertion instead of mutating.
 
 Keep mutation small:
 

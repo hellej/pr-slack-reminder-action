@@ -27,6 +27,9 @@ sentence, or one bullet with no full stop. `file:line` always means a source lin
 - **Every reference** the change adds or edits: `§` pointers, links, skill and agent names.
   Each must resolve, and its target must say what the pointing text claims
 
+Skip `docs/plans/` unless the brief names a plan. Skip a plan with `status: done` even when
+the brief names it: the plan records what it built, so a later change never makes it stale.
+
 ## Verdict Per Claim
 
 For each claim, one of:

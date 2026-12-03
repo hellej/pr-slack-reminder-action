@@ -232,9 +232,14 @@ Don't use a bare noun when two of its kind exist, or a count that doesn't add up
 - `make check-style`: fail on a dash used as punctuation in `AGENTS.md`, agent skills and agents, spec files, `README.md`, `docs/third-party-facts.md` and Go comments, a broken reference (see [§ References](#references)), a map not named `<value>By<Key>`, or a package missing its spec
 - `make check-pr-description FILE=<path>`: fail on a PR description over the [pr skill](.agents/skills/pr/SKILL.md)'s limits, or with a link into this repo that doesn't resolve
 - `make install-hooks`: point git at `githooks/`, a pre-commit hook running `check-fmt`, `check-vet`, `check-style` and `check_inputs.go`. One-time opt-in per clone
-- Claude Code web sessions run `make install-hooks` at start (`.claude/hooks/session-start.sh`)
 - `go run .github/scripts/check_inputs.go`: validate action.yml, config.go constants and the README inputs table are in sync
 - Go LSP (gopls), when available, is reachable via the LSP tool. Leverage it for finding real references or definitions of a Go symbol, especially short or common names, since grep also matches comments and strings
+
+### Cloud Agent Sessions
+
+- Claude Code web sessions run `make install-hooks` at start (`.claude/hooks/session-start.sh`)
+- GitHub's GraphQL API is blocked, so `gh pr` and `gh issue` fail. The pr and report-issue skills give REST fallbacks
+- Once a usage limit that stopped the work has reset, resume on your own. Don't ask the user whether to continue
 
 ## Architecture
 

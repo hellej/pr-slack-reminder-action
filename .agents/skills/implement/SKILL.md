@@ -19,9 +19,11 @@ findings.
 - The final review covers the whole diff against the base branch, with every check
   - A follow-up run on a branch whose earlier commits were already reviewed too: the base is
     the branch's base, such as `main`, never `HEAD`. The new change can make earlier prose false
-- Confirm the planned scope of the run with the user before starting
+- Don't ask about the scope: the run covers the whole plan, unless the user names a narrower one
 - Branch per [AGENTS.md § Git](../../../AGENTS.md#git), a mandatory read, unless the plan says otherwise. If it is silent and the user
-  has not said, ask it with that same confirmation, never once the work is under way
+  has not said:
+  - Cloud session (`CLAUDE_CODE_REMOTE=true`): work on the session's branch, then commit, push and open a PR once the run passes. Don't ask
+  - Otherwise ask, before round 1, never once the work is under way
 - `git status` before round 1. Name any unrelated work to every agent as off-limits: do
   not stage it, revert it, or fold it into the change
 - Fetch the base branch before round 1 and note how far behind the working branch is. If
@@ -29,13 +31,17 @@ findings.
 
 ## No Plan File
 
-Write one. The rest of this skill reads a plan.
+Write a requirements file. The rest of this skill reads it as the plan.
 
-- Draft the task to `.local/implement-<slug>.md`, already gitignored
-- Give it what this skill reads: brief motivation, what to change, the acceptance criteria, what it must not do, and the test cases
+- Draft it to `.local/implement-<slug>.md`, already gitignored
+- It says what must hold, never how to build it:
+  - Motivation: what is the problem that needs solving
+  - The acceptance criteria and rough test cases, as behaviours: "a merged PR leaves the open section on the next update run", not "add a test to `main_test.go`"
+  - What it must not do
 - Verify its claims against the tree before showing it, per [§ Acceptance Criteria](#acceptance-criteria), below
+- Leave code and architecture design decisions out (unless discussed/specified with the user). The implementer makes them, and the reviewer reviews them against AGENTS.md and the specs
 - Confirm it with the user before round 1
-- If drafting turns up a design decision, stop and hand back to the [plan skill](../plan/SKILL.md)
+- Ask the user about each open requirement or edge case that drafting turns up
 
 ## Acceptance Criteria
 
@@ -86,19 +92,25 @@ implementer where the plan has gone stale.
    - At the final review, the `reviewer`, a new `prose-truth-checker`, and, when step 2
      spawned it, the `prose-clarity-checker`, continued with `SendMessage`. The truth checker
      always runs: a code-only change can still make prose stale
+   - At the final review, also a new `security-checker`, unless [§ When the Security Checker Runs](#when-the-security-checker-runs)
+     lets the diff skip it
    - Brief the `reviewer` with the plan, the implementer's report, the blind spots above,
      and whether this is a checkpoint or the final review. Its mutation cap depends on it,
      see the [reviewer agent § Verify, Don't Trust](../../agents/reviewer.md#verify-dont-trust).
      Tell it to check the report's claims against the tree. A mock renders
      whatever the code asks it for, so a wrong query shape or page size passes it
    - Brief `prose-truth-checker` with the base, the behaviours the change alters, and the
-     plan file being implemented. Never name a merged plan to sweep: it records what it
-     built, so a later change never makes it stale. Brief `prose-clarity-checker` with the
+     plan file being implemented. Never name a plan with `status: done` in that brief: the plan
+     records what it built, so a later change never makes it stale. Brief `prose-clarity-checker` with the
      base again
+   - Brief `security-checker` with the base, the plan, and the [§ Security Checker Brief](#security-checker-brief)
+     items the diff touches
 4. Merge the reports into one verdict. It is `CHANGES NEEDED` when any report holds a high
    or medium Fix, or a Document finding, else `PASS`. Every report's nits go to
    [§ Nits On a Pass](#nits-on-a-pass). Each claim `prose-truth-checker` marks `unverifiable` goes to the hand-back
-   - `PASS`: clear any open nits as below, then stop
+   - `PASS`: clear any open nits as below. Then set the plan file's `status:` line to `done`
+     and bump its `date:`, in the same change as the code. A requirements file has neither
+     line. Then stop
    - `CHANGES NEEDED`: send every high and medium Fix and Document finding to the
      implementer in one batch. Nits wait for [§ Nits On a Pass](#nits-on-a-pass). Then ask each agent of
      step 3 to re-review. The reviewer re-checks the fixes and re-runs only the mutants
@@ -108,10 +120,38 @@ implementer where the plan has gone stale.
 5. Four rounds maximum. At the cap, hand back with the open findings named and the code
    as it stands
 
+When the implementer reports a requirement or edge case question, put it to the user and
+send the answer back. The question and the answer don't count as a round.
+
 The prose agents are `prose-truth-checker` and `prose-clarity-checker`. Spawn every agent
 with `run_in_background: false`.
 
-Agent definitions load at session start. If an agent this section names is not registered
+### When the Security Checker Runs
+
+The `security-checker` runs at every final review. Skip it only when every changed file is
+one of these:
+
+- Tests, snapshots, golden files and fixtures
+- Docs, specs and plans, except a security rule in `.agents/`
+
+A refactor still runs it: a refactor is where a guard quietly goes.
+
+### Security Checker Brief
+
+Name each of these the diff touches:
+
+- A Slack call: post, update, delete, a canvas edit, or a new Slack scope
+- PR content in the message, the canvas, an annotation or a log
+- A token: reading, holding or sending one, or a new GitHub token permission
+- The state artifact: what is saved, or what a loaded value decides
+- A comment command, such as `/snooze`
+- A retry, or a query whose cost grows with PR content
+- A new or bumped dependency: Go module, GitHub Action
+- A workflow, `action.yml`, `invoke-binary.js`, a hook, `check-style`, or a security rule in `.agents/`
+
+### An Agent Not Registered Yet
+
+Agent definitions load at session start. If an agent this skill names is not registered
 yet, spawn `general-purpose`, paste the agent file's body into the prompt, and tell it to
 invoke each skill its `skills:` line lists first. `general-purpose` gets neither the body
 nor the `skills:` preload, so the TDD, spec-sync, mutation and writing rules arrive no other
@@ -139,8 +179,8 @@ The size of the fix decides what follows, not whether to make it.
 
 ## Continue Agents, Never Respawn
 
-- After round 1, always continue the existing `implementer`, `reviewer` and prose agents
-  with `SendMessage`
+- After round 1, always continue the existing `implementer`, `reviewer`, prose agents and
+  `security-checker` with `SendMessage`
 - A fresh spawn starts cold. The implementer re-derives the plan and often redoes work.
   The reviewer re-raises findings it already got fixed
 - One exception, an agent that cannot resume at all. See [§ Interruptions](#interruptions)
@@ -205,10 +245,10 @@ Report to the user:
 - Nits, cleared or left, and why any was left
 - Any finding the implementer rejected, any the reviewer labelled `unverified`, and any claim `prose-truth-checker` marked
   `unverifiable`
-- The reviewer's Outside this change items, for the user to fold into this change or queue
-  as a separate task
+- The Outside this change items of the reviewer and the `security-checker`, for the user to
+  fold into this change or queue as a separate task
 
-Leave the changes uncommitted, unless the user asked for commits. Once the changes are pushed
+Leave the changes uncommitted, unless the user asked for commits or [§ Scope](#scope) makes them the default. Once the changes are pushed
 to a branch with an open PR, update the PR description with the [pr skill](../pr/SKILL.md), if
 the change affects it.
 
@@ -232,8 +272,9 @@ Last, two lists. Evidence from this run only.
 
 - Read the file first. These rules are mostly already written, and a duplicate proposal
   is worse than none
-- Name the file: this skill, `implementer.md`, or `reviewer.md`
+- Name the file: this skill, or the definition of an agent this run spawned. The
+  Gaps items in the `security-checker`'s report are input to this list
 - Say what to add, cut or reword. A cut counts as much as an addition
 - Small is fine: one sentence made explicit or less confusing is a real fix
 - A lesson with no proposed change is a complete entry
-- Never edit these three files mid-loop
+- Never edit this skill or an agent definition mid-loop

@@ -9,7 +9,8 @@ argument-hint: "Optional: what you're about to plan"
 Before drafting an implementation plan, bring the branch up to date with `origin/main`, per [AGENTS.md § Git](../../../AGENTS.md#git). Then read the following. Each read is mandatory:
 
 - **[AGENTS.md § Package Specs](../../../AGENTS.md#package-specs)**, then every touched package's `<package>.spec.md` in full
-- **[AGENTS.md § Purpose](../../../AGENTS.md#purpose), [AGENTS.md § Reference Deployment](../../../AGENTS.md#reference-deployment), [AGENTS.md § Code Style](../../../AGENTS.md#code-style), [AGENTS.md § Testing](../../../AGENTS.md#testing) and [AGENTS.md § Third-party Facts](../../../AGENTS.md#third-party-facts)**
+- **[AGENTS.md § Purpose](../../../AGENTS.md#purpose), [AGENTS.md § Reference Deployment](../../../AGENTS.md#reference-deployment), [AGENTS.md § Testing](../../../AGENTS.md#testing) and [AGENTS.md § Third-party Facts](../../../AGENTS.md#third-party-facts)**
+- **[AGENTS.md § Code Style](../../../AGENTS.md#code-style)**, in full: the names a plan gives new types, fields and funcs follow its naming rules
 - **Code**: only the parts still unclear after reading the specs
 - **Third-party APIs and libraries**: verify any method, capability, documented behavior, or required permission/scope the plan relies on (`github.com/google/go-github`, `github.com/slack-go/slack`, GitHub token permissions, Slack OAuth scopes, etc.) against the library's source or the provider's official docs. Check the local module cache, a vendor dir, or a local checkout (ask the user for its path, or search near the repo). Link the confirming doc page, or cite the facts entry or its source, at the point in the plan that depends on it. Never assume or guess
 - **Other runs of the action**: when a change makes a run mode read or write something new (state, artifacts, messages), list every workflow and composite action that runs it (`.github/workflows/`, `.github/actions/`) and what each reads and writes
@@ -28,8 +29,9 @@ Before drafting an implementation plan, bring the branch up to date with `origin
 1. Create the plan file in `.local/plans/` (gitignored), unless the user gives another path, e.g. `docs/plans/` (committed)
    - Name: `NNN_title-with-hyphens.md`, made of a 3-digit sequence number, an underscore, and the H1 title lowercased with hyphens for spaces (acronyms like `PR` stay uppercase), e.g. `001_PR-tracker-canvas.md`
    - Right after the H1, add: `date: YYYY-MM-DD` then `status: draft` (or `ready`); bump `date` on substantial revisions or status changes
+   - A third status, `done`, means the plan is built. The implement skill sets it on a `PASS`, in the same change as the code
 2. Consider a pre-refactor step: for bigger features, restructuring existing code first can make the real change smaller, safer, and more explicit. This often means renaming things so the new feature/concept lands as an explicit, self-evident diff. Propose it as a separate step before the main implementation when it earns its keep. Optional; skip for small changes. Assess test coverage of the touched code and close any gap found: the regression net for both the refactor and the feature work built on top of it
-3. Draft the plan, following the Structure and Style sections below
+3. Draft the plan, following [§ Structure](#structure) and [§ Style](#style)
 4. Iterate with the user: surface every open decision and ask instead of guessing, revise, repeat until nothing ambiguous or optional is left. Planning isn't done after one pass. Treat each round of feedback as new input, not a rubber stamp
 
 ## Style
@@ -83,6 +85,7 @@ A plan is not a diff. It fixes outcomes and what is costly to undo. What a revie
 6. Consequences, after the steps: subsections **Positive**, **Negative**, **Caveats**, **Neutral**, in that order, each a short bullet list. Always include all four, writing `None` under one that has nothing
    - **Negative** is for effects that leave the repo worse off than not implementing the plan at all
    - **Caveats** is for the costs of a change that is still worth making: a limit it doesn't lift, a rough edge it leaves, a thing it makes harder. Don't put these under **Negative**
+     - Also a problem that existed before the change, which the change meant to fix but couldn't, or put off. Label it as existing
 7. Justification, last, only for a choice whose reasoning needs more than one sentence. One `###` per choice; the step links to that heading and states the decision in one line
    - It exists so a settled choice survives review rounds without re-litigation, and so steps stay instructions. A reviewer treats a linked heading as settled unless the reasoning itself is wrong
    - Not a decision log, and not a home for reasoning nobody questioned. A choice nobody would make differently needs no entry
