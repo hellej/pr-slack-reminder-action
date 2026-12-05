@@ -135,7 +135,7 @@ Don't use a bare noun when two of its kind exist, or a count that doesn't add up
 
 - Each Go package under `internal/` has a `<package>.spec.md` describing its current behaviour, non-goals, and oddities. Read it before reading the package's source, plus any related package's spec needed to understand how a change fits
 - `cmd/pr-slack-reminder` has one too, [run.spec.md](cmd/pr-slack-reminder/run.spec.md), covering the run orchestration in `run.go`, `canvas.go` and `annotations.go`
-- `.github/scripts/checkreferences/` and `.github/scripts/checkprdescription/` have one too: [checkreferences.spec.md](.github/scripts/checkreferences/checkreferences.spec.md), [checkprdescription.spec.md](.github/scripts/checkprdescription/checkprdescription.spec.md)
+- `.github/scripts/checkreferences/`, `.github/scripts/checkprdescription/` and `.github/scripts/unreleasedchanges/` have one too: [checkreferences.spec.md](.github/scripts/checkreferences/checkreferences.spec.md), [checkprdescription.spec.md](.github/scripts/checkprdescription/checkprdescription.spec.md), [unreleasedchanges.spec.md](.github/scripts/unreleasedchanges/unreleasedchanges.spec.md)
 - The root `retry.sh`, used by the release workflow's pushes, has one too: [retry.spec.md](retry.spec.md)
 - Writing/updating procedure: [.agents/skills/spec-writer/SKILL.md](.agents/skills/spec-writer/SKILL.md)
 - Update a package's spec file whenever its behaviour changes, in the same change
@@ -216,7 +216,7 @@ Don't use a bare noun when two of its kind exist, or a count that doesn't add up
 ## Development Commands
 
 - `make test`: run all tests, including `.github/scripts/`
-- `make test-with-coverage`: run tests with coverage report (clears cache first)
+- `make test-with-coverage`: run all tests, with a Go coverage report (clears cache first)
 - `make update-test-snapshots`: re-record the Slack payload, saved state and canvas markdown snapshots of full runs in `cmd/pr-slack-reminder/testdata/snapshots/`, and the canvas builder's golden files in `internal/canvasbuilder/testdata/`
 - `make run`: run locally (requires env vars, see Makefile for the pattern)
 - `make build`: build linux binaries
@@ -233,6 +233,7 @@ Don't use a bare noun when two of its kind exist, or a count that doesn't add up
 - `make check-pr-description FILE=<path>`: fail on a PR description over the [pr skill](.agents/skills/pr/SKILL.md)'s limits, or with a link into this repo that doesn't resolve
 - `make install-hooks`: point git at `githooks/`, a pre-commit hook running `check-fmt`, `check-vet`, `check-style` and `check_inputs.go`. One-time opt-in per clone
 - `go run .github/scripts/check_inputs.go`: validate action.yml, config.go constants and the README inputs table are in sync
+- `make test-workflow-scripts`: run only the Python `unittest` tests of `.github/scripts/unreleasedchanges/`, a script one of the repo's own workflows runs, not part of the action. `make test` and `make test-with-coverage` run it too
 - Go LSP (gopls), when available, is reachable via the LSP tool. Leverage it for finding real references or definitions of a Go symbol, especially short or common names, since grep also matches comments and strings
 
 ### Cloud Agent Sessions

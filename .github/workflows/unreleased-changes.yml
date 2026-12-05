@@ -1,0 +1,41 @@
+name: Unreleased Changes Reminder
+
+on:
+  schedule:
+    # Sunday 09:00 Finnish winter time
+    - cron: '0 7 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  remind:
+    name: Remind of unreleased changes
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build reminder payload
+        id: payload
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/scripts/unreleasedchanges/unreleased_changes.py \
+            --channel C0A0ES10NDR --payload-file "$RUNNER_TEMP/payload.json"
+          if [ -f "$RUNNER_TEMP/payload.json" ]; then
+            echo "post=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Notify Slack
+        if: steps.payload.outputs.post == 'true'
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa #v4.1.0
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.DEV_SLACK_TOKEN }}
+          errors: true
+          payload-file-path: ${{ runner.temp }}/payload.json

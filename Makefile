@@ -9,8 +9,12 @@ SEMVER =
 GO_TOOL=go tool -modfile=tools/go.mod
 
 
-test:
+test: test-workflow-scripts
 	$(TEST)
+
+# Python unit tests of the scripts the repo's own GitHub workflows run, not of the action
+test-workflow-scripts:
+	PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/scripts/unreleasedchanges
 
 check-fmt:
 	@set -e; \
@@ -61,7 +65,7 @@ update-test-snapshots:
 	go test $(SNAPSHOT_PACKAGES) -count=1 -update-snapshots
 	@git add -N $(SNAPSHOT_DIRS) && git diff --stat -- $(SNAPSHOT_DIRS)
 
-test-with-coverage: clean-test-cache
+test-with-coverage: clean-test-cache test-workflow-scripts
 	$(TEST) -coverprofile=coverage.out -covermode=atomic -coverpkg=./cmd/...,./internal/...
 	go tool cover -func=coverage.out
 
