@@ -19,7 +19,7 @@
   - When the compare API listed fewer commits than the heading's commit count, a `…and N more` line after the list counts the rest
 - A note on the highest newer tag names it as a draft release and links to the repository's releases page, which lists drafts to users with push access. With no commits, the note is the whole message
 - Escapes `&`, `<` and `>` for Slack mrkdwn in the base tag and the draft tag, wherever they appear: the heading, the draft note and the notification text. Commit rows are `rich_text`, plain text, so subjects and authors go in as is
-- `make test` and `make test-with-coverage` run the script's stdlib `unittest` tests
+- `make test-workflow-scripts` runs the script's stdlib `unittest` tests. `make test` and `make test-with-coverage` run it first
 
 ## Doesn't Do
 

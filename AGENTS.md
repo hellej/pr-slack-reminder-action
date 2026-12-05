@@ -215,8 +215,9 @@ Don't use a bare noun when two of its kind exist, or a count that doesn't add up
 
 ## Development Commands
 
-- `make test`: run all Go tests, including `.github/scripts/`, then the Python `unittest` tests in `.github/scripts/unreleasedchanges/`
-- `make test-with-coverage`: run the Go tests with coverage report (clears cache first), then the Python `unittest` tests
+- `make test`: run `make test-workflow-scripts`, then all Go tests, including `.github/scripts/`
+- `make test-workflow-scripts`: run the Python `unittest` tests of `.github/scripts/unreleasedchanges/`, a script the repo's own workflows run
+- `make test-with-coverage`: run `make test-workflow-scripts`, then the Go tests with coverage report (clears cache first)
 - `make update-test-snapshots`: re-record the Slack payload, saved state and canvas markdown snapshots of full runs in `cmd/pr-slack-reminder/testdata/snapshots/`, and the canvas builder's golden files in `internal/canvasbuilder/testdata/`
 - `make run`: run locally (requires env vars, see Makefile for the pattern)
 - `make build`: build linux binaries
