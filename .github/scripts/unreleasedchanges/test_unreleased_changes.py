@@ -7,11 +7,11 @@ from typing import Any
 
 from unreleased_changes import (
     Commit,
-    CommitRowLink,
-    commit_row_link,
+    CommitRowLead,
     Release,
     UnreleasedChanges,
     build_payload,
+    commit_row_lead,
     escape_mrkdwn,
     fetch_unreleased_changes,
     github_api_request,
@@ -93,26 +93,26 @@ class EscapeMrkdwnTest(unittest.TestCase):
         )
 
 
-class CommitRowLinkTest(unittest.TestCase):
-    def test_links_a_squash_merged_pr_by_its_title_and_any_other_commit_by_its_subject(self) -> None:
+class CommitRowLeadTest(unittest.TestCase):
+    def test_leads_a_squash_merged_pr_row_with_its_title_and_any_other_row_with_the_subject(self) -> None:
         commit_url = "https://github.com/owner/repo/commit/abc123"
         cases = [
             (
                 "Bump the dev-tools group (#130)",
-                CommitRowLink(
-                    url="https://github.com/owner/repo/pull/130", text="Bump the dev-tools group", verb="merged"
+                CommitRowLead(
+                    url="https://github.com/owner/repo/pull/130", title="Bump the dev-tools group", verb="merged"
                 ),
             ),
             (
                 "Port agent workflow improvements",
-                CommitRowLink(url=commit_url, text="Port agent workflow improvements", verb="committed"),
+                CommitRowLead(url=commit_url, title="Port agent workflow improvements", verb="committed"),
             ),
-            ("Revert (#12) partly", CommitRowLink(url=commit_url, text="Revert (#12) partly", verb="committed")),
-            ("Fix #12", CommitRowLink(url=commit_url, text="Fix #12", verb="committed")),
+            ("Revert (#12) partly", CommitRowLead(url=commit_url, title="Revert (#12) partly", verb="committed")),
+            ("Fix #12", CommitRowLead(url=commit_url, title="Fix #12", verb="committed")),
         ]
         for subject, expected in cases:
             with self.subTest(subject=subject):
-                self.assertEqual(commit_row_link(commit(subject), REPO), expected)
+                self.assertEqual(commit_row_lead(commit(subject), REPO), expected)
 
 
 class NewestReleaseAfterTest(unittest.TestCase):

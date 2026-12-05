@@ -46,9 +46,9 @@ class Commit:
 
 
 @dataclass(frozen=True)
-class CommitRowLink:
+class CommitRowLead:
     url: str
-    text: str
+    title: str
     verb: str
 
 
@@ -154,32 +154,32 @@ def commit_count_text(commit_count: int) -> str:
 
 
 def commit_list_block(changes: UnreleasedChanges, repo: str, now: datetime) -> dict[str, Any]:
-    newest_first_bullets = [commit_bullet(c, repo, now) for c in reversed(changes.commits)]
-    bullet_list = {"type": "rich_text_list", "style": "bullet", "elements": newest_first_bullets}
+    newest_first_rows = [commit_row(c, repo, now) for c in reversed(changes.commits)]
+    bullet_list = {"type": "rich_text_list", "style": "bullet", "elements": newest_first_rows}
     left_out_count = changes.commit_count - len(changes.commits)
     left_out_line = [rich_text_section([plain_text(f"…and {left_out_count} more")])] if left_out_count > 0 else []
     return {"type": "rich_text", "elements": [bullet_list, *left_out_line]}
 
 
-def commit_bullet(commit: Commit, repo: str, now: datetime) -> dict[str, Any]:
-    link = commit_row_link(commit, repo)
+def commit_row(commit: Commit, repo: str, now: datetime) -> dict[str, Any]:
+    lead = commit_row_lead(commit, repo)
     return rich_text_section(
         [
-            {"type": "link", "url": link.url, "text": link.text, "style": {"bold": True}},
-            {"type": "text", "text": f" {link.verb} {time_ago(commit.landed_at, now)}", "style": {"italic": True}},
+            {"type": "link", "url": lead.url, "text": lead.title, "style": {"bold": True}},
+            {"type": "text", "text": f" {lead.verb} {time_ago(commit.landed_at, now)}", "style": {"italic": True}},
             plain_text(" by "),
             plain_text(commit.author),
         ]
     )
 
 
-def commit_row_link(commit: Commit, repo: str) -> CommitRowLink:
+def commit_row_lead(commit: Commit, repo: str) -> CommitRowLead:
     pr_suffix = SQUASH_MERGED_PR_SUFFIX.search(commit.subject)
     if not pr_suffix:
-        return CommitRowLink(url=commit.commit_url, text=commit.subject, verb="committed")
-    return CommitRowLink(
+        return CommitRowLead(url=commit.commit_url, title=commit.subject, verb="committed")
+    return CommitRowLead(
         url=f"{GITHUB_URL}/{repo}/pull/{pr_suffix.group(1)}",
-        text=commit.subject[: pr_suffix.start()],
+        title=commit.subject[: pr_suffix.start()],
         verb="merged",
     )
 
