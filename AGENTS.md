@@ -215,6 +215,7 @@ Don't use a bare noun when two of its kind exist, or a count that doesn't add up
 
 ## Development Commands
 
+- `make help`, or a bare `make`: list the Makefile's targets and their descriptions
 - `make test`: run all tests, including `.github/scripts/`
 - `make test-with-coverage`: run all tests, with a Go coverage report (clears cache first)
 - `make update-test-snapshots`: re-record the Slack payload, saved state and canvas markdown snapshots of full runs in `cmd/pr-slack-reminder/testdata/snapshots/`, and the canvas builder's golden files in `internal/canvasbuilder/testdata/`
