@@ -5,8 +5,6 @@ on:
     # Sunday 09:00 Finnish winter time
     - cron: '0 7 * * 0'
   workflow_dispatch:
-  # TEMPORARY: lets the PR show the Slack message. Remove before merging
-  pull_request:
 
 permissions:
   contents: read
