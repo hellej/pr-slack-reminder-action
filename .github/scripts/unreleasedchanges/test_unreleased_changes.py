@@ -7,13 +7,14 @@ from typing import Any
 
 from unreleased_changes import (
     Commit,
+    CommitRowLink,
+    commit_row_link,
     Release,
     UnreleasedChanges,
     build_payload,
     escape_mrkdwn,
     fetch_unreleased_changes,
     github_api_request,
-    link_to_commit_or_pr,
     newest_release_after,
     payload_json,
     time_ago,
@@ -25,11 +26,12 @@ NOW = datetime(2026, 12, 6, 7, 0, tzinfo=timezone.utc)
 BASE_RELEASE = Release(tag="v3.14.0", url="https://github.com/owner/repo/releases/tag/v3.14.0")
 
 
-def commit(subject: str, landed_hours_ago: float = 1, sha: str = "abc123") -> Commit:
+def commit(subject: str, landed_hours_ago: float = 1, sha: str = "abc123", author: str = "hellej") -> Commit:
     return Commit(
         subject=subject,
         commit_url=f"https://github.com/owner/repo/commit/{sha}",
         landed_at=NOW - timedelta(hours=landed_hours_ago),
+        author=author,
     )
 
 
@@ -45,8 +47,24 @@ def changes(
     )
 
 
-def block_texts(payload_dict: dict[str, Any]) -> list[str]:
-    return [block["text"]["text"] for block in payload_dict["blocks"]]
+def section_texts(payload_dict: dict[str, Any]) -> list[str]:
+    return [block["text"]["text"] for block in payload_dict["blocks"] if block["type"] == "section"]
+
+
+def rich_text_block(payload_dict: dict[str, Any]) -> dict[str, Any]:
+    return next(block for block in payload_dict["blocks"] if block["type"] == "rich_text")
+
+
+def bullet(url: str, link_text: str, landed_text: str, author: str = "hellej") -> dict[str, Any]:
+    return {
+        "type": "rich_text_section",
+        "elements": [
+            {"type": "link", "url": url, "text": link_text, "style": {"bold": True}},
+            {"type": "text", "text": f" {landed_text}", "style": {"italic": True}},
+            {"type": "text", "text": " by "},
+            {"type": "text", "text": author},
+        ],
+    }
 
 
 class TimeAgoTest(unittest.TestCase):
@@ -75,17 +93,26 @@ class EscapeMrkdwnTest(unittest.TestCase):
         )
 
 
-class LinkToCommitOrPRTest(unittest.TestCase):
-    def test_links_a_squash_merged_pr_to_the_pr_and_any_other_commit_to_itself(self) -> None:
+class CommitRowLinkTest(unittest.TestCase):
+    def test_links_a_squash_merged_pr_by_its_title_and_any_other_commit_by_its_subject(self) -> None:
+        commit_url = "https://github.com/owner/repo/commit/abc123"
         cases = [
-            ("Bump the dev-tools group (#130)", "https://github.com/owner/repo/pull/130"),
-            ("Port agent workflow improvements", "https://github.com/owner/repo/commit/abc123"),
-            ("Revert (#12) partly", "https://github.com/owner/repo/commit/abc123"),
-            ("Fix #12", "https://github.com/owner/repo/commit/abc123"),
+            (
+                "Bump the dev-tools group (#130)",
+                CommitRowLink(
+                    url="https://github.com/owner/repo/pull/130", text="Bump the dev-tools group", verb="merged"
+                ),
+            ),
+            (
+                "Port agent workflow improvements",
+                CommitRowLink(url=commit_url, text="Port agent workflow improvements", verb="committed"),
+            ),
+            ("Revert (#12) partly", CommitRowLink(url=commit_url, text="Revert (#12) partly", verb="committed")),
+            ("Fix #12", CommitRowLink(url=commit_url, text="Fix #12", verb="committed")),
         ]
         for subject, expected in cases:
             with self.subTest(subject=subject):
-                self.assertEqual(link_to_commit_or_pr(commit(subject), REPO), expected)
+                self.assertEqual(commit_row_link(commit(subject), REPO), expected)
 
 
 class NewestReleaseAfterTest(unittest.TestCase):
@@ -118,7 +145,7 @@ class BuildPayloadTest(unittest.TestCase):
         unreleased = changes(
             [
                 commit("Add the report-issue skill", landed_hours_ago=30, sha="aaa"),
-                commit("Bump the dev-tools group (#130)", landed_hours_ago=3, sha="bbb"),
+                commit("Bump the dev-tools group (#130)", landed_hours_ago=3, sha="bbb", author="dependabot[bot]"),
             ]
         )
 
@@ -127,14 +154,37 @@ class BuildPayloadTest(unittest.TestCase):
         self.assertEqual(payload["channel"], CHANNEL)
         self.assertEqual(payload["text"], "2 unreleased commits on main since v3.14.0")
         self.assertEqual(
-            block_texts(payload),
+            section_texts(payload),
             [
                 "*2 unreleased commits* on `main` since "
                 "<https://github.com/owner/repo/releases/tag/v3.14.0|v3.14.0>: "
                 "<https://github.com/owner/repo/compare/v3.14.0...main|compare>",
-                "• <https://github.com/owner/repo/pull/130|Bump the dev-tools group (#130)>, 3 hours ago\n"
-                "• <https://github.com/owner/repo/commit/aaa|Add the report-issue skill>, 1 day ago",
             ],
+        )
+        self.assertEqual(
+            rich_text_block(payload),
+            {
+                "type": "rich_text",
+                "elements": [
+                    {
+                        "type": "rich_text_list",
+                        "style": "bullet",
+                        "elements": [
+                            bullet(
+                                "https://github.com/owner/repo/pull/130",
+                                "Bump the dev-tools group",
+                                "merged 3 hours ago",
+                                author="dependabot[bot]",
+                            ),
+                            bullet(
+                                "https://github.com/owner/repo/commit/aaa",
+                                "Add the report-issue skill",
+                                "committed 1 day ago",
+                            ),
+                        ],
+                    }
+                ],
+            },
         )
 
     def test_says_commit_in_the_singular_for_one(self) -> None:
@@ -150,7 +200,7 @@ class BuildPayloadTest(unittest.TestCase):
         )
 
         self.assertEqual(
-            block_texts(payload)[-1],
+            section_texts(payload)[-1],
             ":package: Draft release <https://github.com/owner/repo/releases|v3.15.0> "
             "is waiting to be published.",
         )
@@ -161,51 +211,44 @@ class BuildPayloadTest(unittest.TestCase):
         payload = json.loads(payload_json(build_payload(changes([], unpublished_release=draft), REPO, CHANNEL, NOW)))
 
         self.assertEqual(payload["text"], "Draft release v3.15.0 is waiting to be published")
+        self.assertEqual(len(payload["blocks"]), 1)
         self.assertEqual(
-            block_texts(payload),
+            section_texts(payload),
             [
                 ":package: Draft release <https://github.com/owner/repo/releases|v3.15.0> "
                 "is waiting to be published."
             ],
         )
 
-    def test_escapes_a_subject_and_keeps_it_inside_the_json_string(self) -> None:
+    def test_keeps_a_subject_as_plain_text_inside_the_json_string(self) -> None:
         subject = 'Fix <script>alert("x")</script> & "quotes" \\ back\nslash'
 
         payload = json.loads(payload_json(build_payload(changes([commit(subject)]), REPO, CHANNEL, NOW)))
 
-        self.assertIn(
-            '|Fix &lt;script&gt;alert("x")&lt;/script&gt; &amp; "quotes" \\ back\nslash>, 1 hour ago',
-            block_texts(payload)[1],
+        self.assertEqual(
+            rich_text_block(payload)["elements"][0]["elements"],
+            [bullet("https://github.com/owner/repo/commit/abc123", subject, "committed 1 hour ago")],
         )
 
-    def test_cuts_the_oldest_commits_to_fit_a_section_and_counts_the_rest(self) -> None:
-        oldest_first = [
-            commit(f"Commit {i:02d} " + "x" * 240, landed_hours_ago=20 - i, sha=f"sha{i:02d}") for i in range(20)
-        ]
+    def test_counts_the_commits_the_compare_api_left_out_after_the_list(self) -> None:
+        listed = [commit("Older", landed_hours_ago=2, sha="old"), commit("Newer", landed_hours_ago=1, sha="new")]
 
-        payload = json.loads(
-            payload_json(build_payload(changes(oldest_first, commit_count=300), REPO, CHANNEL, NOW))
+        payload = json.loads(payload_json(build_payload(changes(listed, commit_count=300), REPO, CHANNEL, NOW)))
+
+        self.assertEqual(
+            rich_text_block(payload)["elements"],
+            [
+                {
+                    "type": "rich_text_list",
+                    "style": "bullet",
+                    "elements": [
+                        bullet("https://github.com/owner/repo/commit/new", "Newer", "committed 1 hour ago"),
+                        bullet("https://github.com/owner/repo/commit/old", "Older", "committed 2 hours ago"),
+                    ],
+                },
+                {"type": "rich_text_section", "elements": [{"type": "text", "text": "…and 298 more"}]},
+            ],
         )
-
-        commit_list = block_texts(payload)[1]
-        bullets = commit_list.split("\n")
-        self.assertLessEqual(len(commit_list), 3000)
-        self.assertEqual(len(bullets), 10)
-        self.assertIn("|Commit 19 ", bullets[0])
-        self.assertIn("|Commit 11 ", bullets[8])
-        self.assertEqual(bullets[9], "…and 291 more")
-
-    def test_keeps_a_commit_list_of_exactly_the_section_limit_whole(self) -> None:
-        line_without_subject = "• <https://github.com/owner/repo/commit/abc123|>, 1 hour ago"
-        subject = "x" * (3000 - len(line_without_subject))
-
-        payload = json.loads(payload_json(build_payload(changes([commit(subject)]), REPO, CHANNEL, NOW)))
-
-        commit_list = block_texts(payload)[1]
-        self.assertEqual(len(commit_list), 3000)
-        self.assertEqual(commit_list, f"• <https://github.com/owner/repo/commit/abc123|{subject}>, 1 hour ago")
-
 
     def test_escapes_tags_in_the_notification_text(self) -> None:
         odd_base = Release(tag="v1&<b>", url="")
@@ -253,15 +296,19 @@ class FetchUnreleasedChangesTest(unittest.TestCase):
                 "commits": [
                     {
                         "html_url": "https://github.com/owner/repo/commit/old",
+                        "author": None,
                         "commit": {
                             "message": "Older commit\n\nBody",
+                            "author": {"name": "Git Name Only"},
                             "committer": {"date": "2026-12-01T10:00:00Z"},
                         },
                     },
                     {
                         "html_url": "https://github.com/owner/repo/commit/new",
+                        "author": {"login": "dependabot[bot]"},
                         "commit": {
                             "message": "Newer commit (#5)",
+                            "author": {"name": "dependabot[bot] git name"},
                             "committer": {"date": "2026-12-05T10:00:00Z"},
                         },
                     },
@@ -281,11 +328,13 @@ class FetchUnreleasedChangesTest(unittest.TestCase):
                         subject="Older commit",
                         commit_url="https://github.com/owner/repo/commit/old",
                         landed_at=datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc),
+                        author="Git Name Only",
                     ),
                     Commit(
                         subject="Newer commit (#5)",
                         commit_url="https://github.com/owner/repo/commit/new",
                         landed_at=datetime(2026, 12, 5, 10, 0, tzinfo=timezone.utc),
+                        author="dependabot[bot]",
                     ),
                 ],
                 compare_url="https://github.com/owner/repo/compare/v3.14.0...main",

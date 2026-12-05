@@ -17,10 +17,8 @@ from urllib.parse import quote
 
 GITHUB_API_URL = "https://api.github.com"
 GITHUB_URL = "https://github.com"
-# See [third-party-facts.md § A Slack section block's `text` is 1 to 3000 characters](../../../docs/third-party-facts.md#a-slack-section-blocks-text-is-1-to-3000-characters-2026-12-05)
-MAX_SECTION_TEXT_LENGTH = 3000
 
-SQUASH_MERGED_PR_NUMBER = re.compile(r"\(#(\d+)\)$")
+SQUASH_MERGED_PR_SUFFIX = re.compile(r" ?\(#(\d+)\)$")
 RELEASE_VERSION = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 
 FetchJSON = Callable[[str], Any]
@@ -44,6 +42,14 @@ class Commit:
     subject: str
     commit_url: str
     landed_at: datetime
+    author: str
+
+
+@dataclass(frozen=True)
+class CommitRowLink:
+    url: str
+    text: str
+    verb: str
 
 
 @dataclass(frozen=True)
@@ -90,6 +96,7 @@ def commit_from_api(commit: dict[str, Any]) -> Commit:
         subject=commit["commit"]["message"].splitlines()[0],
         commit_url=commit["html_url"],
         landed_at=datetime.fromisoformat(commit["commit"]["committer"]["date"].replace("Z", "+00:00")),
+        author=commit["author"]["login"] if commit["author"] else commit["commit"]["author"]["name"],
     )
 
 
@@ -128,7 +135,7 @@ def build_payload(changes: UnreleasedChanges, repo: str, channel: str, now: date
         text=f"{commit_count_text(changes.commit_count)} on main since {escape_mrkdwn(changes.base_release.tag)}",
         blocks=[
             section(heading_text(changes)),
-            section(commit_list_text(changes, repo, now)),
+            commit_list_block(changes, repo, now),
             *draft_note_blocks,
         ],
     )
@@ -146,33 +153,43 @@ def commit_count_text(commit_count: int) -> str:
     return f"{commit_count} unreleased commit{'' if commit_count == 1 else 's'}"
 
 
-def commit_list_text(changes: UnreleasedChanges, repo: str, now: datetime) -> str:
-    newest_first_lines = [commit_line(c, repo, now) for c in reversed(changes.commits)]
-    commit_lists_longest_first = (
-        commit_list_showing(newest_first_lines, shown_count, changes.commit_count)
-        for shown_count in range(len(newest_first_lines), -1, -1)
+def commit_list_block(changes: UnreleasedChanges, repo: str, now: datetime) -> dict[str, Any]:
+    newest_first_bullets = [commit_bullet(c, repo, now) for c in reversed(changes.commits)]
+    bullet_list = {"type": "rich_text_list", "style": "bullet", "elements": newest_first_bullets}
+    left_out_count = changes.commit_count - len(changes.commits)
+    left_out_line = [rich_text_section([plain_text(f"…and {left_out_count} more")])] if left_out_count > 0 else []
+    return {"type": "rich_text", "elements": [bullet_list, *left_out_line]}
+
+
+def commit_bullet(commit: Commit, repo: str, now: datetime) -> dict[str, Any]:
+    link = commit_row_link(commit, repo)
+    return rich_text_section(
+        [
+            {"type": "link", "url": link.url, "text": link.text, "style": {"bold": True}},
+            {"type": "text", "text": f" {link.verb} {time_ago(commit.landed_at, now)}", "style": {"italic": True}},
+            plain_text(" by "),
+            plain_text(commit.author),
+        ]
     )
-    return next(text for text in commit_lists_longest_first if fits_in_section(text))
 
 
-def commit_list_showing(newest_first_lines: list[str], shown_count: int, commit_count: int) -> str:
-    hidden_count = commit_count - shown_count
-    more_line = [f"…and {hidden_count} more"] if hidden_count > 0 else []
-    return "\n".join(newest_first_lines[:shown_count] + more_line)
+def commit_row_link(commit: Commit, repo: str) -> CommitRowLink:
+    pr_suffix = SQUASH_MERGED_PR_SUFFIX.search(commit.subject)
+    if not pr_suffix:
+        return CommitRowLink(url=commit.commit_url, text=commit.subject, verb="committed")
+    return CommitRowLink(
+        url=f"{GITHUB_URL}/{repo}/pull/{pr_suffix.group(1)}",
+        text=commit.subject[: pr_suffix.start()],
+        verb="merged",
+    )
 
 
-def fits_in_section(text: str) -> bool:
-    return len(text) <= MAX_SECTION_TEXT_LENGTH
+def rich_text_section(elements: list[dict[str, Any]]) -> dict[str, Any]:
+    return {"type": "rich_text_section", "elements": elements}
 
 
-def commit_line(commit: Commit, repo: str, now: datetime) -> str:
-    link = link_to_commit_or_pr(commit, repo)
-    return f"• <{link}|{escape_mrkdwn(commit.subject)}>, {time_ago(commit.landed_at, now)}"
-
-
-def link_to_commit_or_pr(commit: Commit, repo: str) -> str:
-    pr_number = SQUASH_MERGED_PR_NUMBER.search(commit.subject)
-    return f"{GITHUB_URL}/{repo}/pull/{pr_number.group(1)}" if pr_number else commit.commit_url
+def plain_text(text: str) -> dict[str, Any]:
+    return {"type": "text", "text": text}
 
 
 def draft_note_text(unpublished_release: Release) -> str:

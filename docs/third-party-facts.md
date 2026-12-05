@@ -1335,6 +1335,8 @@ complement of 1005, while `-Fix in:title` matched 1005, the same as no negation 
 
 - Source: `gh api repos/hellej/pr-slack-reminder-action/compare/v3.14.0...main` and `gh api repos/cli/cli/compare/v2.40.0...v2.60.0`, run 2026-12-05
 - `commits` is oldest first. Each carries `commit.message` and `commit.committer.date`
+- Each commit's `author` is the GitHub account, with `login` and `type`: Dependabot's commits read `dependabot[bot]`, type `Bot`. `commit.author.name` is the git author name, such as `Joose` beside login `hellej`
+- Unverified live: `author` is null for a commit whose email maps to no GitHub account
 - `cli/cli` `v2.40.0...v2.60.0`: `ahead_by` and `total_commits` are 1044, `commits` has 250, dated 2024-09-20 to 2024-10-24, so the newest 250
 
 ## A Slack section block's `text` is 1 to 3000 characters [2026-12-05]

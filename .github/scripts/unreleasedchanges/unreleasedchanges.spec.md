@@ -11,11 +11,14 @@
 - Writes a Slack payload to `--payload-file` when `main` has commits after the base, or a `vX.Y.Z` tag higher than the base tag exists. Otherwise it writes no file and exits 0
 - With commits, the message has:
   - A heading: the commit count, the base tag linking to its release, and a compare link from the base tag to `main`
-  - One bullet per commit, newest first: its subject and how long ago it landed
-    - A subject ending in `(#N)`, as a squash-merged PR's does, links to PR N. Any other subject links to the commit
+  - A Block Kit bullet list (`rich_text_list`), one row per commit, newest first. A row reads like the main reminder's merged PR row, without reviewers: a bold link, an italic landed text, then ` by ` and the author
+    - A subject ending in `(#N)`, as a squash-merged PR's does, is a PR row: the link goes to PR N, with the subject minus ` (#N)` as its text, and the landed text reads `merged 3 days ago`
+    - Any other row links to the commit, with the whole subject as its text, and reads `committed 3 days ago`
     - The age is the time since the committer date, rounded down to one whole unit: `just now`, then minutes, hours, days
+    - The author is the commit's GitHub login, such as `dependabot[bot]`. A commit whose email maps to no GitHub account shows its git author name
+  - When the compare API listed fewer commits than the count, a `…and N more` line after the list counts the rest
 - A note on the highest newer tag names it as a draft release and links to the repository's releases page, which lists drafts to users with push access. With no commits, the note is the whole message
-- Escapes `&`, `<` and `>` in subjects and tags for Slack mrkdwn
+- Escapes `&`, `<` and `>` in tags for Slack mrkdwn, in the heading, the draft note and the notification text. Commit rows are `rich_text`, plain text, so subjects and authors go in as is
 - `make test` and `make test-with-coverage` run the script's stdlib `unittest` tests
 
 ## Doesn't Do
@@ -26,9 +29,9 @@
 
 ## Oddities
 
-- The commit list fits one Slack section, at most 3,000 characters. The oldest bullets that don't fit become one `…and N more` line
+- The commit list has no length cap of its own: one `rich_text` block has no documented element cap. Unverified: whether Slack accepts a message with all 250 rows
 - The compare API lists at most the newest 250 commits. The heading's commit count is still the full one, so commits older than those 250 get no bullet and are counted in `…and N more`
 - A direct push's committer date is when the commit was made, not when it reached `main`
-- A directly pushed commit whose subject ends in `(#N)` links to PR N too
+- A directly pushed commit whose subject ends in `(#N)` reads as a merged PR row too
 - A newer tag whose draft release was deleted, or never created, still reads as a draft waiting to be published
 - Tags come from the first 100 the API lists. The repository had 81 in December 2026
