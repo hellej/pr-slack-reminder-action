@@ -1315,3 +1315,30 @@ complement of 1005, while `-Fix in:title` matched 1005, the same as no negation 
 - The merge stats enrichment (`FindPRsMergedSince`) of 8 PRs went from 7 to 9, though the earlier run may have had one PR fewer. It no longer selects `assignedActors`, so this figure no longer applies
 - Scenarios with `show-assignees-as-authors` off cost the same as before
 - Unverified: whether `GITHUB_TOKEN` reads it in a private repository
+
+## The REST API lists draft releases only to users with push access; `releases/latest` skips drafts and prereleases [2026-12-05]
+
+- Source: [GitHub REST docs, Releases](https://docs.github.com/en/rest/releases/releases?apiVersion=2022-11-28), read 2026-12-05
+- List releases: published releases are visible to everyone, draft listings only to users with push access
+- Get the latest release: the most recent non-prerelease, non-draft release, sorted by `created_at`
+- The page names no fine-grained token permission for listing drafts
+- Unverified: whether a `GITHUB_TOKEN` with `contents: read` gets the draft listings
+
+## `slackapi/slack-github-action` v4.1.0 reads a JSON or YAML `payload-file-path`, replaces no templated variables in it by default, and continues past a Slack error by default [2026-12-05]
+
+- Source: the action's `action.yml` at commit `0bc3581177d9a0f8d555e07689384b376528e8fa` (v4.1.0), read with `gh api`
+- `payload-file-path`: a file of JSON or YAML, usable with `method` and `token`
+- `payload-templated` defaults to `false`: templated variables in a payload are left as is
+- `errors` defaults to `false`: the step continues on a Slack API error. Set `errors: true` to fail the step instead
+
+## REST compare lists at most 250 commits, the newest ones, oldest first; `ahead_by` counts them all [2026-12-05]
+
+- Source: `gh api repos/hellej/pr-slack-reminder-action/compare/v3.14.0...main` and `gh api repos/cli/cli/compare/v2.40.0...v2.60.0`, run 2026-12-05
+- `commits` is oldest first. Each carries `commit.message` and `commit.committer.date`
+- `cli/cli` `v2.40.0...v2.60.0`: `ahead_by` and `total_commits` are 1044, `commits` has 250, dated 2024-09-20 to 2024-10-24, so the newest 250
+
+## A Slack section block's `text` is 1 to 3000 characters [2026-12-05]
+
+- Source: [Slack docs, Section block](https://docs.slack.dev/reference/block-kit/blocks/section-block), read 2026-12-05
+- The page gives both bounds for the section's `text` field: minimum 1, maximum 3000 characters
+- Unverified: whether Slack rejects or truncates a longer `text`

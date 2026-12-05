@@ -135,7 +135,7 @@ Don't use a bare noun when two of its kind exist, or a count that doesn't add up
 
 - Each Go package under `internal/` has a `<package>.spec.md` describing its current behaviour, non-goals, and oddities. Read it before reading the package's source, plus any related package's spec needed to understand how a change fits
 - `cmd/pr-slack-reminder` has one too, [run.spec.md](cmd/pr-slack-reminder/run.spec.md), covering the run orchestration in `run.go`, `canvas.go` and `annotations.go`
-- `.github/scripts/checkreferences/` and `.github/scripts/checkprdescription/` have one too: [checkreferences.spec.md](.github/scripts/checkreferences/checkreferences.spec.md), [checkprdescription.spec.md](.github/scripts/checkprdescription/checkprdescription.spec.md)
+- `.github/scripts/checkreferences/`, `.github/scripts/checkprdescription/` and `.github/scripts/unreleasedchanges/` have one too: [checkreferences.spec.md](.github/scripts/checkreferences/checkreferences.spec.md), [checkprdescription.spec.md](.github/scripts/checkprdescription/checkprdescription.spec.md), [unreleasedchanges.spec.md](.github/scripts/unreleasedchanges/unreleasedchanges.spec.md)
 - The root `retry.sh`, used by the release workflow's pushes, has one too: [retry.spec.md](retry.spec.md)
 - Writing/updating procedure: [.agents/skills/spec-writer/SKILL.md](.agents/skills/spec-writer/SKILL.md)
 - Update a package's spec file whenever its behaviour changes, in the same change
@@ -215,8 +215,8 @@ Don't use a bare noun when two of its kind exist, or a count that doesn't add up
 
 ## Development Commands
 
-- `make test`: run all tests, including `.github/scripts/`
-- `make test-with-coverage`: run tests with coverage report (clears cache first)
+- `make test`: run all Go tests, including `.github/scripts/`, then the Python `unittest` tests in `.github/scripts/unreleasedchanges/`
+- `make test-with-coverage`: run the Go tests with coverage report (clears cache first), then the Python `unittest` tests
 - `make update-test-snapshots`: re-record the Slack payload, saved state and canvas markdown snapshots of full runs in `cmd/pr-slack-reminder/testdata/snapshots/`, and the canvas builder's golden files in `internal/canvasbuilder/testdata/`
 - `make run`: run locally (requires env vars, see Makefile for the pattern)
 - `make build`: build linux binaries

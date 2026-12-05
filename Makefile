@@ -1,4 +1,5 @@
 TEST=go test -race ./... ./.github/scripts/...
+PYTHON_TEST=PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/scripts/unreleasedchanges
 GO_BUILD=go build -ldflags="-s -w"
 MAIN_GO=./cmd/pr-slack-reminder
 COMMIT_HASH := $(shell git rev-parse --short=10 HEAD)
@@ -11,6 +12,7 @@ GO_TOOL=go tool -modfile=tools/go.mod
 
 test:
 	$(TEST)
+	$(PYTHON_TEST)
 
 check-fmt:
 	@set -e; \
@@ -64,6 +66,7 @@ update-test-snapshots:
 test-with-coverage: clean-test-cache
 	$(TEST) -coverprofile=coverage.out -covermode=atomic -coverpkg=./cmd/...,./internal/...
 	go tool cover -func=coverage.out
+	$(PYTHON_TEST)
 
 publish-code-coverage:
 	$(GO_TOOL) goveralls -coverprofile=coverage.out -service=github
