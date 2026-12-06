@@ -2,7 +2,7 @@
 
 ## Behaviour
 
-- `unreleased_changes.py` builds the weekly unreleased changes reminder for `.github/workflows/unreleased-changes.yml`, which runs it every Sunday at 07:00 UTC and on `workflow_dispatch`
+- `unreleased_changes.py` builds the weekly unreleased changes reminder for `.github/workflows/unreleased-changes.yml`, which runs it every Sunday at 07:17 UTC and on `workflow_dispatch`
   - The workflow posts the payload to Slack channel `C0A0ES10NDR` with `DEV_SLACK_TOKEN`, only when the script wrote one
 - The base is GitHub's latest release: the newest published one, neither draft nor prerelease
 - Reads the commits on `main` after the base tag from GitHub's compare API. Every commit counts, Dependabot's included
