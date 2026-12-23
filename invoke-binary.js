@@ -9,7 +9,7 @@ const childProcess = require('child_process')
 const os = require('os')
 const process = require('process')
 
-const VERSION = '75f8a8ba54'
+const VERSION = '4ca7c18e46'
 
 function chooseBinary() {
     const platform = os.platform()
